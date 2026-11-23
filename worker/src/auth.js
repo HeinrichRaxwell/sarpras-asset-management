@@ -38,7 +38,8 @@ export function makeAuth(env, db) {
       return async (c, next) => {
         const user = c.get('user');
         if (!user) throw new HttpError(401, 'Belum autentikasi');
-        if (user.read_only) {
+        const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.req.method);
+        if (user.read_only && isWrite) {
           throw new HttpError(403, 'Akun demo hanya dapat melihat data. Perubahan tidak diizinkan.');
         }
         if (roles.length && !roles.includes(user.role)) {

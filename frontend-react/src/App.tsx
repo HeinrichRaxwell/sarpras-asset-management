@@ -18,6 +18,7 @@ const ServisKuratif = lazy(() => import('@/pages/ServisKuratif'));
 const ServisPreventif = lazy(() => import('@/pages/ServisPreventif'));
 const Verifikasi = lazy(() => import('@/pages/Verifikasi'));
 const PetaPrasarana = lazy(() => import('@/pages/PetaPrasarana'));
+const PetaHidup = lazy(() => import('@/pages/PetaHidup'));
 const AuditTrail = lazy(() => import('@/pages/AuditTrail'));
 const Penghapusan = lazy(() => import('@/pages/Penghapusan'));
 const LaporanKIR = lazy(() => import('@/pages/LaporanKIR'));
@@ -59,6 +60,7 @@ export default function App() {
           <Route path="servis-preventif" element={<ServisPreventif />} />
           <Route path="verifikasi" element={<Verifikasi />} />
           <Route path="peta-prasarana" element={<PetaPrasarana />} />
+          <Route path="peta-hidup" element={<PetaHidup />} />
           <Route path="audit" element={<AuditTrail />} />
           <Route path="penghapusan" element={<Penghapusan />} />
           <Route path="kir" element={<LaporanKIR />} />

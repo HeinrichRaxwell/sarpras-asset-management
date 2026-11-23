@@ -1,0 +1,364 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { PageHeader } from '@/components/ui';
+import PetaTabs from '@/components/PetaTabs';
+import { getToken } from '@/lib/api';
+
+interface Train {
+  id: number;
+  code: string;
+  name: string;
+  type: string;
+  relation: string;
+  lat: number;
+  lng: number;
+  bearing: number;
+  prev: string;
+  next: string;
+  next_at: string;
+  progress: number;
+  scope: string;
+}
+interface LivePayload {
+  generated_at: string;
+  fetched_at: string;
+  region: string | null;
+  live_gps: number;
+  total_scheduled: number | null;
+  tier: string | null;
+  running: number;
+  trains: Train[];
+  source: string;
+  error?: string;
+  stale?: LivePayload;
+}
+interface RouteFile {
+  jumlah_relasi: number;
+  relasi: { c: string; g: [number, number][] }[];
+}
+
+// Palet per jenis layanan: membedakan KRL, Whoosh, antarkota, barang, lokal.
+const TYPE_COLOR: Record<string, string> = {
+  krl: '#F5B301',
+  whoosh: '#38BDF8',
+  intercity: '#34D399',
+  freight: '#F87171',
+  istimewa: '#C084FC',
+  lokal: '#FB923C',
+  kirim_rangkaian: '#94A3B8',
+  lain: '#CBD5E1',
+};
+const TYPE_LABEL: Record<string, string> = {
+  krl: 'KRL / LRT / MRT',
+  whoosh: 'Whoosh',
+  intercity: 'Antarkota',
+  freight: 'Barang',
+  istimewa: 'KA Istimewa',
+  lokal: 'Lokal / Komuter',
+  local: 'Lokal / Komuter',
+  kirim_rangkaian: 'Kirim Rangkaian',
+  lain: 'Lainnya',
+};
+
+const INDONESIA_BOUNDS: [[number, number], [number, number]] = [
+  [-11, 94],
+  [6.5, 141.5],
+];
+const INDONESIA_CENTER: [number, number] = [-2.4, 118];
+const POLL_MS = 3_000;
+
+function trainIcon(type: string, heading: number, selected: boolean) {
+  const c = TYPE_COLOR[type] ?? '#CBD5E1';
+  const w = selected ? 26 : 19;
+  const h = selected ? 13 : 9.5;
+  const stroke = selected ? 2.2 : 1.3;
+  return L.divIcon({
+    className: 'railpras-train-icon',
+    iconSize: [w, h],
+    iconAnchor: [w / 2, h / 2],
+    html:
+      `<div style="width:${w}px;height:${h}px;border-radius:3px;background:${c};` +
+      `border:${stroke}px solid rgba(10,27,46,.9);box-shadow:0 1px 4px rgba(0,0,0,.5);` +
+      `transform:rotate(${heading}deg);display:flex;align-items:center;` +
+      `justify-content:space-between;padding:0 2px;box-sizing:border-box;">` +
+      `<i style="display:block;width:3px;height:60%;background:rgba(10,27,46,.55);border-radius:1px"></i>` +
+      `<i style="display:block;width:3px;height:60%;background:rgba(10,27,46,.55);border-radius:1px"></i>` +
+      `</div>`,
+  });
+}
+
+function FlyTo({ target }: { target: [number, number] | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (target) map.flyTo(target, Math.max(map.getZoom(), 12), { duration: 0.8 });
+  }, [target, map]);
+  return null;
+}
+
+export default function PetaHidup() {
+  const [data, setData] = useState<LivePayload | null>(null);
+  const [routes, setRoutes] = useState<RouteFile | null>(null);
+  const [err, setErr] = useState('');
+  const [stale, setStale] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState('');
+  const [typeFilter, setTypeFilter] = useState('Semua');
+  const [target, setTarget] = useState<[number, number] | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [tick, setTick] = useState(0);
+  const timerRef = useRef<number | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch('/api/live/trains', {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      const body = (await res.json()) as LivePayload;
+      if (!res.ok) {
+        if (body.stale) {
+          setData(body.stale);
+          setStale(true);
+          setErr(body.error ?? '');
+        } else {
+          setErr(body.error ?? `HTTP ${res.status}`);
+        }
+        return;
+      }
+      setData(body);
+      setStale(false);
+      setErr('');
+    } catch (e) {
+      setErr((e as Error).message);
+      setStale(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    timerRef.current = window.setInterval(load, POLL_MS);
+    return () => {
+      if (timerRef.current) window.clearInterval(timerRef.current);
+    };
+  }, [load]);
+
+  useEffect(() => {
+    fetch('/rail-routes.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((j: RouteFile) => setRoutes(j))
+      .catch(() => setRoutes(null));
+  }, []);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((t) => t + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const types = useMemo(() => {
+    const set = new Set<string>();
+    (data?.trains ?? []).forEach((t) => set.add(t.type));
+    return ['Semua', ...Array.from(set).sort()];
+  }, [data]);
+
+  const term = q.trim().toLowerCase();
+  const visible = useMemo(
+    () =>
+      (data?.trains ?? []).filter(
+        (t) =>
+          (typeFilter === 'Semua' || t.type === typeFilter) &&
+          (!term ||
+            t.name.toLowerCase().includes(term) ||
+            t.code.toLowerCase().includes(term) ||
+            t.relation.toLowerCase().includes(term)),
+      ),
+    [data, typeFilter, term],
+  );
+
+  const counts = useMemo(() => {
+    const map: Record<string, number> = {};
+    (data?.trains ?? []).forEach((t) => (map[t.type] = (map[t.type] ?? 0) + 1));
+    return map;
+  }, [data]);
+
+  const ago = useMemo(() => {
+    if (!data?.fetched_at) return '-';
+    const s = Math.max(0, Math.floor((Date.now() - new Date(data.fetched_at).getTime()) / 1000));
+    return s < 5 ? 'baru saja' : `${s} detik lalu`;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, tick]);
+
+  return (
+    <>
+      <PageHeader
+        title="Live Map"
+        subtitle="Posisi kereta di seluruh jaringan perkeretaapian Indonesia, dihitung dari jadwal GAPEKA dan disegarkan tiap 3 detik."
+      />
+      <PetaTabs />
+
+      {err && (
+        <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[13px] text-amber-200">
+          {stale ? 'Data mungkin tertunda: ' : 'Gagal memuat: '}
+          {err}
+        </div>
+      )}
+
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { l: 'Kereta Berjalan', v: data?.running ?? 0, accent: true },
+          { l: 'Jadwal Hari Ini', v: data?.total_scheduled ?? 0 },
+          { l: 'Kontributor GPS', v: data?.live_gps ?? 0 },
+          { l: 'Diperbarui', v: ago },
+        ].map((s) => (
+          <div key={s.l} className="glass rounded-xl px-4 py-3">
+            <div className="text-[10.5px] font-semibold uppercase tracking-widest text-muted">{s.l}</div>
+            <div className={`mt-1 text-[19px] font-extrabold tabular-nums ${s.accent ? 'text-[#F5B301]' : ''}`}>{s.v}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Cari kereta, kode, atau relasi…"
+          className="w-full max-w-xs rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-[13px] outline-none focus:border-[#F5B301]"
+        />
+        {types.map((t) => (
+          <button
+            key={t}
+            onClick={() => setTypeFilter(t)}
+            className={`rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+              typeFilter === t
+                ? 'bg-[#F5B301] text-[#0A1B2E]'
+                : 'border border-[var(--border)] text-[var(--muted-foreground)] hover:border-[#F5B301]/60'
+            }`}
+          >
+            {t === 'Semua' ? 'Semua' : TYPE_LABEL[t] ?? t}
+            <span className="ml-1.5 tabular-nums opacity-70">
+              {t === 'Semua' ? data?.running ?? 0 : counts[t] ?? 0}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="relative overflow-hidden rounded-xl border border-[var(--border)]">
+        <MapContainer
+          center={INDONESIA_CENTER}
+          zoom={5}
+          minZoom={5}
+          maxZoom={13}
+          maxBounds={INDONESIA_BOUNDS}
+          maxBoundsViscosity={1}
+          style={{ height: 540, width: '100%' }}
+          scrollWheelZoom
+        >
+          <TileLayer
+            attribution='&copy; OpenStreetMap'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+          <FlyTo target={target} />
+          {routes?.relasi.map((r) => (
+            <Polyline
+              key={r.c}
+              positions={r.g.map(([lng, lat]) => [lat, lng] as [number, number])}
+              pathOptions={{ color: '#64748B', weight: 1.5, opacity: 0.55 }}
+            />
+          ))}
+          {visible.map((t) => (
+            <Marker
+              key={t.id}
+              position={[t.lat, t.lng]}
+              icon={trainIcon(t.type, t.bearing ?? 0, selected === t.id)}
+              eventHandlers={{ click: () => setSelected(t.id) }}
+            >
+              <Popup>
+                <div className="text-[12px] leading-relaxed">
+                  <strong>{t.name}</strong>
+                  <br />
+                  {t.code} · {TYPE_LABEL[t.type] ?? t.type}
+                  <br />
+                  {t.prev} → {t.next}
+                  {t.next_at ? ` (${t.next_at})` : ''}
+                  <br />
+                  Progres {t.progress}%
+                </div>
+              </Popup>
+            </Marker>
+          ))}
+        </MapContainer>
+      </div>
+
+      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-[11px]">
+        <span className="flex items-center gap-1.5 text-muted">
+          <span className="h-[2px] w-4 rounded-full bg-slate-400" />
+          Jaringan rel
+        </span>
+        {types.filter((t) => t !== 'Semua').map((k) => (
+          <span key={k} className="flex items-center gap-1.5 text-muted">
+            <span className="h-2 w-3.5 rounded-[1px]" style={{ background: TYPE_COLOR[k] ?? '#CBD5E1' }} />
+            {TYPE_LABEL[k] ?? k}
+            <span className="tabular-nums opacity-60">{counts[k] ?? 0}</span>
+          </span>
+        ))}
+      </div>
+
+      <div className="mt-5 overflow-hidden rounded-xl border border-[var(--border)]">
+        <div className="max-h-[420px] overflow-auto">
+          <table className="w-full text-left text-[12.5px]">
+            <thead className="sticky top-0 bg-[var(--card)] text-[11px] uppercase tracking-wide text-[var(--muted-foreground)]">
+              <tr>
+                <th className="px-3 py-2 font-semibold">Kode</th>
+                <th className="px-3 py-2 font-semibold">Nama Kereta</th>
+                <th className="px-3 py-2 font-semibold">Jenis</th>
+                <th className="px-3 py-2 font-semibold">Relasi</th>
+                <th className="px-3 py-2 font-semibold">Posisi</th>
+                <th className="px-3 py-2 font-semibold">Berikutnya</th>
+                <th className="px-3 py-2 text-right font-semibold">Progres</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((t) => (
+                <tr
+                  key={t.id}
+                  onClick={() => {
+                    setSelected(t.id);
+                    setTarget([t.lat, t.lng]);
+                  }}
+                  className="cursor-pointer border-t border-[var(--border)] hover:bg-[var(--accent)]/40"
+                >
+                  <td className="px-3 py-2 font-mono text-[11.5px]">{t.code}</td>
+                  <td className="px-3 py-2 font-medium">{t.name}</td>
+                  <td className="px-3 py-2">
+                    <span
+                      className="rounded px-1.5 py-0.5 text-[10.5px] font-semibold"
+                      style={{ background: `${TYPE_COLOR[t.type] ?? '#CBD5E1'}22`, color: TYPE_COLOR[t.type] ?? '#CBD5E1' }}
+                    >
+                      {TYPE_LABEL[t.type] ?? t.type}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 font-mono text-[11px] text-[var(--muted-foreground)]">{t.relation}</td>
+                  <td className="px-3 py-2 text-[11.5px]">{t.prev}</td>
+                  <td className="px-3 py-2 text-[11.5px]">
+                    {t.next}
+                    {t.next_at ? <span className="ml-1 tabular-nums opacity-60">{t.next_at}</span> : null}
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums">{t.progress}%</td>
+                </tr>
+              ))}
+              {!visible.length && (
+                <tr>
+                  <td colSpan={7} className="px-3 py-8 text-center text-[var(--muted-foreground)]">
+                    {loading ? 'Memuat data kereta…' : 'Tidak ada kereta pada filter ini.'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  );
+}

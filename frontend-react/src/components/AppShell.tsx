@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard, Package, Warehouse, Tags, MapPin, TrendingDown, Wallet,
@@ -40,7 +40,7 @@ const NAV: NavGroup[] = [
     ],
   },
   {
-    label: 'Prasarana Perkeretaapian',
+    label: 'Peta Perkeretaapian',
     items: [
       { to: '/peta-prasarana', label: 'Peta Prasarana', icon: TrainFront },
     ],
@@ -73,6 +73,7 @@ export function AppShell({ title }: { title: string }) {
   const [collapsed, setCollapsed] = useState(false);
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const user = getUser();
   const navScrollRef = useRef<HTMLDivElement>(null);
 
@@ -114,7 +115,7 @@ export function AppShell({ title }: { title: string }) {
                   cn(
                     'group relative flex items-center gap-2.5 rounded-[10px] font-medium transition-colors',
                     collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2 text-[13.5px]',
-                    isActive
+                    isActive || (it.to === '/peta-prasarana' && pathname.startsWith('/peta-'))
                       ? 'bg-brand text-white shadow-sm'
                       : 'text-ink hover:bg-brand-soft'
                   )

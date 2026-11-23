@@ -19,6 +19,7 @@ import { penyusutanRoutes } from './routes/penyusutan.js';
 import { penghapusanRoutes } from './routes/penghapusan.js';
 import { gudangTransitRoutes } from './routes/gudang_transit.js';
 import { verifikasiRoutes } from './routes/verifikasi.js';
+import { liveRoutes } from './routes/live.js';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -146,6 +147,7 @@ export default {
     app.route('/api/penghapusan', penghapusanRoutes(ctxDeps));
     app.route('/api/gudang-transit', gudangTransitRoutes(ctxDeps));
     app.route('/api/verifikasi', verifikasiRoutes(ctxDeps));
+    app.route('/api/live', liveRoutes());
 
     return app.fetch(request, env, ctx);
   },

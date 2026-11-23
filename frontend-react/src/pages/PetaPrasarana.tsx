@@ -4,6 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { MapPin, Search } from 'lucide-react';
 import { PageHeader } from '@/components/ui';
+import PetaTabs from '@/components/PetaTabs';
 
 interface Wilker {
   [k: string]: { stasiun: number; jembatan: number; lintas: number; petak: number; gudang: number; terowongan: number };
@@ -23,6 +24,10 @@ interface RailData {
   terowongan: Terowongan[];
   petak: { wilker: string; sheet: string; petak: number; geometri: number }[];
 }
+interface RouteFile {
+  jumlah_relasi: number;
+  relasi: { c: string; g: [number, number][] }[];
+}
 
 type LayerKey = 'stasiun' | 'jembatan' | 'lintas' | 'gudang' | 'terowongan';
 const LAYERS: { key: LayerKey; label: string; color: string }[] = [
@@ -33,11 +38,16 @@ const LAYERS: { key: LayerKey; label: string; color: string }[] = [
   { key: 'terowongan', label: 'Terowongan', color: '#C084FC' },
 ];
 
+const INDONESIA_BOUNDS: L.LatLngBoundsExpression = [[-11, 95], [6, 141]];
+const INDONESIA_CENTER: [number, number] = [-2.5, 118];
+
 function FitBounds({ pts }: { pts: [number, number][] }) {
   const map = useMap();
   useEffect(() => {
     if (pts.length > 1) {
-      map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 9 });
+      map.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 8 });
+      map.setMaxBounds(INDONESIA_BOUNDS);
+      map.setMinZoom(5);
     }
   }, [pts, map]);
   return null;
@@ -45,6 +55,7 @@ function FitBounds({ pts }: { pts: [number, number][] }) {
 
 export default function PetaPrasarana() {
   const [data, setData] = useState<RailData | null>(null);
+  const [routes, setRoutes] = useState<RouteFile | null>(null);
   const [err, setErr] = useState('');
   const [active, setActive] = useState<Record<LayerKey, boolean>>({
     stasiun: true, jembatan: false, lintas: false, gudang: false, terowongan: false,
@@ -58,6 +69,10 @@ export default function PetaPrasarana() {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((j: RailData) => setData(j))
       .catch((e) => setErr((e as Error).message));
+    fetch('/rail-routes.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((j: RouteFile) => setRoutes(j))
+      .catch(() => setRoutes(null));
   }, []);
 
   const wilkerList = useMemo(() => ['Semua', ...Object.keys(data?.wilker ?? {})], [data]);
@@ -65,12 +80,16 @@ export default function PetaPrasarana() {
   const norm = (s: string) => s.toLowerCase().replace(/^stasiun\s+/, '');
   const matchW = (w: string) => wilker === 'Semua' || w === wilker;
   const term = q.trim().toLowerCase();
+  const namedStasiun = useMemo(
+    () => (data?.stasiun ?? []).filter((s) => (s.nama ?? '').trim() && (s.kode ?? '').trim()),
+    [data],
+  );
 
   const ptsStasiun = useMemo(() =>
-    (data?.stasiun ?? []).filter((s) => s.lat && s.lng && matchW(s.wilker) &&
+    namedStasiun.filter((s) => s.lat && s.lng && matchW(s.wilker) &&
       (!term || norm(s.nama).includes(term) || s.kode.toLowerCase().includes(term)))
       .map((s) => ({ lat: s.lat as number, lng: s.lng as number, title: s.nama, sub: `${s.kode} · ${s.wilker} · Kelas ${s.kelas || '-'} · ${s.jalur ?? '-'} jalur` })),
-    [data, wilker, term]);
+    [namedStasiun, wilker, term]);
 
   const ptsJembatan = useMemo(() =>
     (data?.jembatan ?? []).filter((j) => j.lat && j.lng && matchW(j.wilker) &&
@@ -78,11 +97,69 @@ export default function PetaPrasarana() {
       .map((j) => ({ lat: j.lat as number, lng: j.lng as number, title: `Jembatan ${j.nomor_bh || j.kode}`, sub: `${j.kmhm} · ${j.panjang ?? '-'} m · ${j.wilker}` })),
     [data, wilker, term]);
 
-  const linesLintas = useMemo(() =>
-    (data?.lintas ?? []).filter((l) => l.lat_awal && l.lng_awal && l.lat_akhir && l.lng_akhir && matchW(l.wilker) &&
-      (!term || l.nama.toLowerCase().includes(term) || l.kode.toLowerCase().includes(term)))
-      .map((l) => ({ id: l.id, coords: [[l.lat_awal as number, l.lng_awal as number], [l.lat_akhir as number, l.lng_akhir as number]] as [number, number][], title: l.nama, sub: `${l.kode} · ${l.wilker}` })),
-    [data, wilker, term]);
+  const linesLintas = useMemo(() => {
+    const kodeRel = new Map<string, [number, number][]>();
+    (routes?.relasi ?? []).forEach((r) => kodeRel.set(r.c.toUpperCase(), r.g));
+
+    const kodeSt = new Map<string, [number, number]>();
+    (data?.stasiun ?? []).forEach((s) => {
+      const k = (s.kode ?? '').toUpperCase().trim();
+      if (k && s.lat != null && s.lng != null) kodeSt.set(k, [s.lat, s.lng]);
+    });
+
+    const stKode = (f: string) => ((f || '').toUpperCase().match(/^\s*([A-Z0-9]{2,6})\s*-/) || [])[1] ?? null;
+
+    // ujung yang kosong di kolom st_awal/st_akhir sering masih tertulis di nama lintas
+    const namaKode = new Map<string, string>();
+    (data?.stasiun ?? []).forEach((s) => {
+      const k = (s.kode ?? '').toUpperCase().trim();
+      const nm = (s.nama ?? '').toUpperCase().replace(/^STASIUN\s+/, '').replace(/\s*\(.*\)$/, '').trim();
+      if (!k || !nm) return;
+      namaKode.set(nm, k);
+    });
+
+    const kodeDariNama = (nm: string): string | null => {
+      const clean = nm.toUpperCase().replace(/^STASIUN\s+/, '').replace(/\s*\(.*\)$/, '').trim();
+      if (namaKode.has(clean)) return namaKode.get(clean)!;
+      for (const [name, k] of namaKode) {
+        if (name.startsWith(clean) || clean.startsWith(name)) return k;
+      }
+      return null;
+    };
+
+    const ujung = (kolom: string, namaLintas: string, posisi: 'awal' | 'akhir'): string | null => {
+      const k = stKode(kolom);
+      if (k) return k;
+      const parts = namaLintas.split(/\s*-\s*/);
+      const cand = posisi === 'awal' ? parts[0] : parts[parts.length - 1];
+      return cand ? kodeDariNama(cand) : null;
+    };
+
+    return (data?.lintas ?? [])
+      .filter((l) => matchW(l.wilker) && (!term || l.nama.toLowerCase().includes(term) || l.kode.toLowerCase().includes(term)))
+      .map((l) => {
+        const a = ujung(l.st_awal, l.nama, 'awal');
+        const b = ujung(l.st_akhir, l.nama, 'akhir');
+        // kolom lat_awal/lat_akhir pada sumber tidak akurat; pakai koordinat stasiun
+        const pa = a ? kodeSt.get(a) : null;
+        const pb = b ? kodeSt.get(b) : null;
+        if (!pa || !pb) return null;
+
+        const rel = kodeRel.get(`${a}-${b}`) ?? kodeRel.get(`${b}-${a}`);
+        const coords: [number, number][] = rel
+          ? rel.map(([lng, lat]) => [lat, lng] as [number, number])
+          : [pa, pb];
+
+        return {
+          id: l.id,
+          coords,
+          asli: !!rel,
+          title: l.nama,
+          sub: `${l.kode} · ${l.wilker} · ${a} → ${b}${rel ? '' : ' (garis langsung)'}`,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  }, [data, routes, wilker, term]);
 
   const ptsGudang = useMemo(() =>
     (data?.gudang ?? []).filter((g) => g.lat && g.lng && matchW(g.wilker) &&
@@ -101,10 +178,10 @@ export default function PetaPrasarana() {
 
 
   const stasiunList = useMemo(() =>
-    (data?.stasiun ?? []).filter((s) => matchW(s.wilker) &&
+    namedStasiun.filter((s) => matchW(s.wilker) &&
       (!term || norm(s.nama).includes(term) || s.kode.toLowerCase().includes(term)))
       .sort((a, b) => a.nama.localeCompare(b.nama)),
-    [data, wilker, term]);
+    [namedStasiun, wilker, term]);
 
   return (
     <>
@@ -112,12 +189,13 @@ export default function PetaPrasarana() {
         title="Peta Prasarana"
         subtitle="Peta interaktif prasarana perkeretaapian Indonesia — stasiun, jembatan, lintas, gudang, dan terowongan per wilayah kereta."
       />
+      <PetaTabs />
 
       {err && <div className="mb-4 rounded-[10px] bg-red-500/15 px-4 py-3 text-[13px] text-red-500">{err}</div>}
       {!data && !err && <div className="glass rounded-2xl p-6 text-[13px] text-muted">Memuat data prasarana…</div>}
 
       {data && (
-        <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
+        <div className="flex flex-col gap-5">
           {/* Peta */}
           <div ref={wrapRef} className="glass overflow-hidden rounded-2xl">
             <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
@@ -145,7 +223,9 @@ export default function PetaPrasarana() {
               </div>
             </div>
             <div className="relative h-[520px]">
-              <MapContainer center={[-6.2, 106.8]} zoom={6} scrollWheelZoom className="h-full w-full" attributionControl={false}>
+              <MapContainer center={INDONESIA_CENTER} zoom={5} minZoom={5} maxZoom={12}
+                  maxBounds={INDONESIA_BOUNDS} maxBoundsViscosity={1}
+                  scrollWheelZoom className="h-full w-full" attributionControl={false}>
                 <TileLayer
                   url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                   maxZoom={19}
@@ -166,7 +246,7 @@ export default function PetaPrasarana() {
                 ))}
                 {active.lintas && linesLintas.map((l) => (
                   <Polyline key={`lt-${l.id}`} positions={l.coords}
-                    pathOptions={{ color: '#34D399', weight: 2.5, opacity: 0.85 }}>
+                    pathOptions={{ color: l.asli ? '#34D399' : '#64748B', weight: l.asli ? 2.5 : 1.6, opacity: l.asli ? 0.85 : 0.5, dashArray: l.asli ? undefined : '4 4' }}>
                     <Popup><b>{l.title}</b><br />{l.sub}</Popup>
                   </Polyline>
                 ))}
@@ -177,37 +257,57 @@ export default function PetaPrasarana() {
                   </CircleMarker>
                 ))}
                 {active.terowongan && ptsTerowongan.map((p, i) => (
-                  <CircleMarker key={`tw-${i}`} center={[p.lat, p.lng]} radius={6}
-                    pathOptions={{ color: '#C084FC', fillColor: '#C084FC', fillOpacity: 0.9, weight: 1 }}>
-                    <Popup><b>{p.title}</b><br />{p.sub}</Popup>
-                  </CircleMarker>
-                ))}
-              </MapContainer>
-              <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-[10px] bg-black/60 px-3 py-2 text-[10.5px] text-white/90 backdrop-blur">
-                Sumber: {data.sumber}
-              </div>
-            </div>
-          </div>
+                    <CircleMarker key={`tw-${i}`} center={[p.lat, p.lng]} radius={6}
+                      pathOptions={{ color: '#C084FC', fillColor: '#C084FC', fillOpacity: 0.9, weight: 1 }}>
+                      <Popup><b>{p.title}</b><br />{p.sub}</Popup>
+                    </CircleMarker>
+                    ))}
+                    </MapContainer>
+                    </div>
+                    </div>
 
-          {/* Daftar stasiun */}
-          <div className="glass flex max-h-[640px] flex-col overflow-hidden rounded-2xl">
-            <div className="border-b border-line px-5 py-3">
+                    {/* Daftar stasiun */}
+          <div className="glass overflow-hidden rounded-2xl">
+            <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
               <span className="text-[12px] font-bold uppercase tracking-[0.16em]">Daftar Stasiun</span>
-              <span className="ml-2 text-[10.5px] text-muted">{stasiunList.length} stasiun</span>
+              <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-[10.5px] font-bold tabular-nums text-brand">{stasiunList.length} stasiun</span>
+              <span className="ml-auto text-[10.5px] text-muted">Klik baris untuk fokus ke titik di peta</span>
             </div>
-            <div className="overflow-auto">
-              {stasiunList.map((s) => (
-                <button key={s.id} onClick={() => { if (s.lat && s.lng) { setActive({ stasiun: true, jembatan: false, lintas: false, gudang: false, terowongan: false }); wrapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }}
-                  className="block w-full border-b border-line px-5 py-3 text-left transition-colors hover:bg-brand-soft/60">
-                  <div className="text-[13px] font-semibold">{s.nama.replace(/^Stasiun\s+/i, '')}</div>
-                  <div className="mt-0.5 text-[10.5px] text-muted">
-                    {s.kode} · {s.wilker} · Kelas {s.kelas || '-'} · {s.jalur ?? '-'} jalur · {s.beroperasi === 'Ya' ? 'Beroperasi' : s.beroperasi || '-'}
-                  </div>
-                </button>
-              ))}
-              {stasiunList.length === 0 && (
-                <div className="px-5 py-10 text-center text-[13px] text-muted">Tidak ada stasiun pada filter ini.</div>
-              )}
+            <div className="max-h-[420px] overflow-auto">
+              <table className="w-full text-left text-[12.5px]">
+                <thead className="sticky top-0 z-10 bg-surface-2/95 backdrop-blur">
+                  <tr className="text-[10.5px] uppercase tracking-widest text-muted">
+                    <th className="w-12 px-4 py-3">No</th>
+                    <th className="w-24 px-4 py-3">Kode</th>
+                    <th className="px-4 py-3">Nama Stasiun</th>
+                    <th className="px-4 py-3">Wilker</th>
+                    <th className="w-20 px-4 py-3">Kelas</th>
+                    <th className="w-20 px-4 py-3">Jalur</th>
+                    <th className="w-32 px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stasiunList.map((s, i) => (
+                    <tr key={s.id} onClick={() => { if (s.lat && s.lng) { setActive({ stasiun: true, jembatan: false, lintas: false, gudang: false, terowongan: false }); wrapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }}
+                      className="cursor-pointer border-t border-line transition-colors hover:bg-brand-soft/60">
+                      <td className="px-4 py-2.5 tabular-nums text-muted">{i + 1}</td>
+                      <td className="px-4 py-2.5 font-mono text-[11.5px] text-brand">{s.kode || '-'}</td>
+                      <td className="px-4 py-2.5 font-semibold">{s.nama.replace(/^Stasiun\s+/i, '')}</td>
+                      <td className="px-4 py-2.5 text-muted">{s.wilker}</td>
+                      <td className="px-4 py-2.5 tabular-nums">{s.kelas || '-'}</td>
+                      <td className="px-4 py-2.5 tabular-nums">{s.jalur ?? '-'}</td>
+                      <td className="px-4 py-2.5">
+                        <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${s.beroperasi === 'Ya' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}`}>
+                          {s.beroperasi === 'Ya' ? 'Beroperasi' : s.beroperasi === 'Tidak' ? 'Nonaktif' : s.beroperasi || '-'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {stasiunList.length === 0 && (
+                    <tr><td colSpan={7} className="px-4 py-10 text-center text-muted">Tidak ada stasiun pada filter ini.</td></tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
