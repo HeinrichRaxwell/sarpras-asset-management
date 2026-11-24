@@ -46,9 +46,19 @@ export function dashboardRoutes({ db, auth }) {
     const trenPeminjaman = (await db.query(
       `SELECT strftime('%Y-%m', tgl_pinjam) AS bulan, COUNT(*) AS jumlah
        FROM peminjaman
-       WHERE tgl_pinjam >= date('now', '-6 month')
+       WHERE tgl_pinjam >= date('now', '-11 month')
        GROUP BY strftime('%Y-%m', tgl_pinjam)
        ORDER BY bulan`
+    )).rows;
+
+    const statusPeminjaman = (await db.query(
+      `SELECT status, COUNT(*) AS jumlah FROM peminjaman GROUP BY status ORDER BY jumlah DESC`
+    )).rows;
+
+    const topPeminjam = (await db.query(
+      `SELECT peminjam, COUNT(*) AS jumlah, COUNT(DISTINCT aset_kode) AS unit_aset,
+              SUM(CASE WHEN status = 'Dipinjam' THEN 1 ELSE 0 END) AS aktif
+       FROM peminjaman GROUP BY peminjam ORDER BY jumlah DESC LIMIT 8`
     )).rows;
 
     const recentLogs = (await db.query(
@@ -78,6 +88,8 @@ export function dashboardRoutes({ db, auth }) {
         breakdown_by_kategori: byKategori,
         breakdown_by_lokasi_top10: byLokasi,
         tren_peminjaman: trenPeminjaman,
+        status_peminjaman: statusPeminjaman,
+        top_peminjam: topPeminjam,
         recent_asset_log: recentLogs,
         alerts: {
           penghapusan_menunggu_persetujuan: penghapusanPending,

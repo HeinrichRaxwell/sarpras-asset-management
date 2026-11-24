@@ -147,16 +147,34 @@ function trainIcon(type: string, heading: number, selected: boolean) {
   return icon;
 }
 
-function gpsIcon(color: string, pulse: boolean) {
-  return L.divIcon({
+// Ikon GPS berbasis siluet kendaraan, bukan titik bulat.
+const GPS_ICON_CACHE = new Map<string, L.DivIcon>();
+
+function gpsIcon(kind: 'krl' | 'tj'): L.DivIcon {
+  const cached = GPS_ICON_CACHE.get(kind);
+  if (cached) return cached;
+
+  const svg =
+    kind === 'krl'
+      ? `<path d="M9 1.6 L14 6.2 L14 13.4 Q14 15.4 12 15.4 L6 15.4 Q4 15.4 4 13.4 L4 6.2 Z" fill="#0EA5E9" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/>` +
+        `<rect x="6.2" y="7" width="5.6" height="3.2" rx="0.8" fill="#E0F2FE"/>` +
+        `<circle cx="6.4" cy="12.6" r="1.05" fill="#0B1220"/>` +
+        `<circle cx="11.6" cy="12.6" r="1.05" fill="#0B1220"/>`
+      : `<rect x="2.6" y="4.2" width="12.8" height="8.6" rx="2" fill="#F97316" stroke="#fff" stroke-width="1.4"/>` +
+        `<rect x="4.4" y="6" width="9.2" height="2.9" rx="0.6" fill="#FFEDD5"/>` +
+        `<circle cx="6" cy="13.6" r="1.3" fill="#0B1220" stroke="#fff" stroke-width="0.8"/>` +
+        `<circle cx="12" cy="13.6" r="1.3" fill="#0B1220" stroke="#fff" stroke-width="0.8"/>`;
+
+  const icon = L.divIcon({
     className: 'railpras-gps-icon',
-    iconSize: pulse ? [16, 16] : [11, 11],
-    iconAnchor: pulse ? [8, 8] : [5.5, 5.5],
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
     html:
-      `<div style="width:${pulse ? 16 : 11}px;height:${pulse ? 16 : 11}px;border-radius:50%;` +
-      `background:${color};border:${pulse ? 2.5 : 1.8}px solid #fff;` +
-      `box-shadow:0 0 0 ${pulse ? 4 : 2}px ${color}44,0 1px 5px rgba(0,0,0,.45)"></div>`,
+      `<svg width="18" height="18" viewBox="0 0 18 18" ` +
+      `style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))">${svg}</svg>`,
   });
+  GPS_ICON_CACHE.set(kind, icon);
+  return icon;
 }
 
 function RailNetwork({ routes }: { routes: RouteFile | null }) {
@@ -460,7 +478,7 @@ export default function PetaHidup() {
         <MapContainer
           center={INDONESIA_CENTER}
           zoom={4.5}
-          minZoom={4}
+          minZoom={4.5}
           maxZoom={13}
           zoomSnap={0.1}
           zoomDelta={0.5}
@@ -502,7 +520,7 @@ export default function PetaHidup() {
             <Marker
               key={`gps-krl-${k.code}-${k.route}`}
               position={[k.lat, k.lng]}
-              icon={gpsIcon('#22C55E', true)}
+              icon={gpsIcon('krl')}
               zIndexOffset={1000}
             >
               <Popup>
@@ -525,7 +543,7 @@ export default function PetaHidup() {
             gps?.transjakarta.vehicles
               .filter((v) => v.lat > -7 && v.lat < -6 && v.lng > 106 && v.lng < 107.2)
               .map((v) => (
-                <Marker key={`gps-tj-${v.id}`} position={[v.lat, v.lng]} icon={gpsIcon('#F97316', false)} zIndexOffset={500}>
+                <Marker key={`gps-tj-${v.id}`} position={[v.lat, v.lng]} icon={gpsIcon('tj')} zIndexOffset={500}>
                   <Popup>
                     <div className="text-[12px] leading-relaxed">
                       <strong>{v.id}</strong>
@@ -555,12 +573,26 @@ export default function PetaHidup() {
           </span>
         ))}
         <span className="flex items-center gap-1.5 text-muted">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E] ring-2 ring-[#22C55E]/30" />
+          <svg width="13" height="13" viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M9 1.6 L14 6.2 L14 13.4 Q14 15.4 12 15.4 L6 15.4 Q4 15.4 4 13.4 L4 6.2 Z" fill="#0EA5E9" stroke="#fff" strokeWidth="1.4" strokeLinejoin="round" />
+          </svg>
           GPS KRL
           <span className="tabular-nums opacity-60">{gps?.krl.count ?? 0}</span>
         </span>
         <span className="flex items-center gap-1.5 text-muted">
-          <span className={`h-2.5 w-2.5 rounded-full ${tjOn ? 'bg-[#F97316] ring-2 ring-[#F97316]/30' : 'border border-dashed border-[var(--muted-foreground)]'}`} />
+          <svg width="13" height="13" viewBox="0 0 18 18" aria-hidden="true">
+            <rect
+              x="2.6"
+              y="4.2"
+              width="12.8"
+              height="8.6"
+              rx="2"
+              fill={tjOn ? '#F97316' : 'none'}
+              stroke={tjOn ? '#fff' : 'var(--muted-foreground)'}
+              strokeWidth="1.4"
+              strokeDasharray={tjOn ? undefined : '2 2'}
+            />
+          </svg>
           GPS TransJakarta
           <span className="tabular-nums opacity-60">{tjOn ? gps?.transjakarta.count ?? 0 : 'off'}</span>
         </span>

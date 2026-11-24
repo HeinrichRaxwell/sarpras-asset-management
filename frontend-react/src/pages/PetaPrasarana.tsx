@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Popup, Polyline, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, CircleMarker, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { MapPin, Search } from 'lucide-react';
@@ -45,6 +45,44 @@ const LAYERS: { key: LayerKey; label: string; color: string }[] = [
 
 const INDONESIA_BOUNDS: L.LatLngBoundsExpression = [[-11, 95], [6, 141]];
 const INDONESIA_CENTER: [number, number] = [-2.5, 118];
+
+// Ikon prasarana: bentuk berbeda per jenis objek, bukan titik bulat seragam.
+const PRAS_ICON_CACHE = new Map<string, L.DivIcon>();
+
+function prasIcon(kind: 'stasiun' | 'gudang' | 'terowongan'): L.DivIcon {
+  const cached = PRAS_ICON_CACHE.get(kind);
+  if (cached) return cached;
+
+  const svg = {
+    // Stasiun: gedung beratap peron bergaris kuning.
+    stasiun:
+      `<rect x="1.5" y="8.5" width="15" height="7.5" rx="1" fill="#F5B301" stroke="#fff" stroke-width="1.2"/>` +
+      `<path d="M1 8.5 L9 2.5 L17 8.5 Z" fill="#B8860B" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>` +
+      `<rect x="3.6" y="10.6" width="3" height="2.6" fill="#0A1B2E"/>` +
+      `<rect x="12.4" y="10.6" width="3" height="2.6" fill="#0A1B2E"/>` +
+      `<rect x="7.6" y="10.6" width="2.8" height="5.4" fill="#fff"/>`,
+    // Gudang: atap miring + pintu gulung.
+    gudang:
+      `<path d="M1.5 9 L9 3 L16.5 9 L16.5 16 L1.5 16 Z" fill="#F87171" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>` +
+      `<rect x="5.5" y="9.5" width="7" height="6.5" rx="0.6" fill="#0A1B2E"/>` +
+      `<path d="M5.5 11.2 H12.5 M5.5 12.9 H12.5 M5.5 14.6 H12.5" stroke="#F87171" stroke-width="0.7"/>`,
+    // Terowongan: lengkung portal dengan rel.
+    terowongan:
+      `<path d="M2 16 L2 9 Q2 3.2 9 3.2 Q16 3.2 16 9 L16 16 Z" fill="#C084FC" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>` +
+      `<path d="M5.4 16 L5.4 9.4 Q5.4 6.6 9 6.6 Q12.6 6.6 12.6 9.4 L12.6 16 Z" fill="#0A1B2E"/>` +
+      `<path d="M9 6.6 V16" stroke="#C084FC" stroke-width="0.8"/>`,
+  }[kind];
+
+  const icon = L.divIcon({
+    className: 'railpras-pras-icon',
+    iconSize: [18, 18],
+    iconAnchor: [9, 16],
+    popupAnchor: [0, -14],
+    html: `<svg width="18" height="18" viewBox="0 0 18 18" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))">${svg}</svg>`,
+  });
+  PRAS_ICON_CACHE.set(kind, icon);
+  return icon;
+}
 
 function FitBounds({ pts }: { pts: [number, number][] }) {
   const map = useMap();
@@ -240,11 +278,10 @@ export default function PetaPrasarana() {
                 />
                 <FitBounds pts={fitPts} />
 
-                {active.stasiun && ptsStasiun.slice(0, 1200).map((p, i) => (
-                  <CircleMarker key={`st-${i}`} center={[p.lat, p.lng]} radius={4}
-                    pathOptions={{ color: '#F5B301', fillColor: '#F5B301', fillOpacity: 0.9, weight: 1 }}>
+                {active.stasiun && ptsStasiun.map((p, i) => (
+                  <Marker key={`st-${i}`} position={[p.lat, p.lng]} icon={prasIcon('stasiun')}>
                     <Popup><b>{p.title}</b><br />{p.sub}</Popup>
-                  </CircleMarker>
+                  </Marker>
                 ))}
                 {active.jembatan && ptsJembatan.slice(0, 1500).map((p, i) => (
                   <CircleMarker key={`jb-${i}`} center={[p.lat, p.lng]} radius={3}
@@ -259,16 +296,14 @@ export default function PetaPrasarana() {
                   </Polyline>
                 ))}
                 {active.gudang && ptsGudang.map((p, i) => (
-                  <CircleMarker key={`gd-${i}`} center={[p.lat, p.lng]} radius={6}
-                    pathOptions={{ color: '#F87171', fillColor: '#F87171', fillOpacity: 0.9, weight: 1 }}>
+                  <Marker key={`gd-${i}`} position={[p.lat, p.lng]} icon={prasIcon('gudang')}>
                     <Popup><b>{p.title}</b><br />{p.sub}</Popup>
-                  </CircleMarker>
+                  </Marker>
                 ))}
                 {active.terowongan && ptsTerowongan.map((p, i) => (
-                  <CircleMarker key={`tw-${i}`} center={[p.lat, p.lng]} radius={6}
-                    pathOptions={{ color: '#C084FC', fillColor: '#C084FC', fillOpacity: 0.9, weight: 1 }}>
+                  <Marker key={`tw-${i}`} position={[p.lat, p.lng]} icon={prasIcon('terowongan')}>
                     <Popup><b>{p.title}</b><br />{p.sub}</Popup>
-                  </CircleMarker>
+                  </Marker>
                 ))}
               </MapContainer>
             </div>

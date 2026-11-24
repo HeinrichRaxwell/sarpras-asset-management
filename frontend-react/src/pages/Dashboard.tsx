@@ -23,6 +23,8 @@ interface DashboardData {
   breakdown_by_kategori: { id: number; nama: string; jumlah: number; nilai: string }[];
   breakdown_by_lokasi_top10: { id: number; nama: string; gedung: string; jumlah: number; nilai: string }[];
   tren_peminjaman: { bulan: string; jumlah: number }[];
+  status_peminjaman: { status: string; jumlah: number }[];
+  top_peminjam: { peminjam: string; jumlah: number; unit_aset: number; aktif: number }[];
   alerts: {
     penghapusan_menunggu_persetujuan: number;
     peminjaman_terlambat: number;
@@ -54,6 +56,8 @@ export default function Dashboard() {
   const catRef = useRef<HTMLCanvasElement>(null);
   const lokRef = useRef<HTMLCanvasElement>(null);
   const trenRef = useRef<HTMLCanvasElement>(null);
+  const statusRef = useRef<HTMLCanvasElement>(null);
+  const peminjamRef = useRef<HTMLCanvasElement>(null);
   const charts = useRef<Chart[]>([]);
 
   const load = async () => {
@@ -128,6 +132,38 @@ export default function Dashboard() {
         scales: {
           x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
           y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor }, beginAtZero: true },
+        },
+      },
+    });
+
+    mk(statusRef.current, {
+      type: 'doughnut',
+      data: {
+        labels: d.status_peminjaman.map((x) => x.status),
+        datasets: [{ data: d.status_peminjaman.map((x) => x.jumlah), backgroundColor: palette, borderWidth: 0 }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        cutout: '62%', plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } } },
+      },
+    });
+
+    mk(peminjamRef.current, {
+      type: 'bar',
+      data: {
+        labels: d.top_peminjam.map((x) => x.peminjam),
+        datasets: [{
+          label: 'Jumlah Peminjaman', data: d.top_peminjam.map((x) => x.jumlah),
+          backgroundColor: palette[3] + 'cc', borderRadius: 5,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        indexAxis: 'y',
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor }, beginAtZero: true },
+          y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
         },
       },
     });
@@ -256,6 +292,17 @@ export default function Dashboard() {
       <div className="glass rounded-2xl p-5">
         <h3 className="mb-3 text-[15px] font-bold">Tren Peminjaman</h3>
         <div className="h-[240px]"><canvas ref={trenRef} /></div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="glass rounded-2xl p-5">
+          <h3 className="mb-3 text-[15px] font-bold">Status Peminjaman</h3>
+          <div className="h-[240px]"><canvas ref={statusRef} /></div>
+        </div>
+        <div className="glass rounded-2xl p-5">
+          <h3 className="mb-3 text-[15px] font-bold">Peminjam Paling Aktif</h3>
+          <div className="h-[240px]"><canvas ref={peminjamRef} /></div>
+        </div>
       </div>
 
       <div className="glass rounded-2xl p-5">
