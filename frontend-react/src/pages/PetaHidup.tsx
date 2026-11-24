@@ -456,7 +456,8 @@ export default function PetaHidup() {
           zoomDelta={0.5}
           maxBounds={INDONESIA_BOUNDS}
           maxBoundsViscosity={1}
-          className="h-[calc(100dvh-370px)] min-h-[300px] w-full sm:h-[540px] sm:min-h-0"
+          preferCanvas
+          className="h-[calc(100dvh-370px)] min-h-[300px] w-full sm:h-[700px] sm:min-h-0"
           scrollWheelZoom
         >
           <TileLayer
