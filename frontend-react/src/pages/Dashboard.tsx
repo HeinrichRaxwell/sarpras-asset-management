@@ -88,6 +88,19 @@ export default function Dashboard() {
       charts.current.push(new Chart(ref, cfg) as any);
     };
 
+    const tooltipCfg = {
+      enabled: true,
+      intersect: false,
+      mode: 'index' as const,
+      backgroundColor: theme === 'dark' ? 'rgba(10,27,46,0.92)' : 'rgba(255,255,255,0.96)',
+      titleColor: tickColor,
+      bodyColor: tickColor,
+      borderColor: gridColor,
+      borderWidth: 1,
+      padding: 8,
+      displayColors: false,
+    };
+
     mk(catRef.current, {
       type: 'doughnut',
       data: {
@@ -96,7 +109,11 @@ export default function Dashboard() {
       },
       options: {
         responsive: true, maintainAspectRatio: false,
-        cutout: '62%', plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } } },
+        cutout: '62%',
+        plugins: {
+          legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } },
+          tooltip: { ...tooltipCfg, mode: 'nearest', intersect: false },
+        },
       },
     });
 
@@ -108,7 +125,7 @@ export default function Dashboard() {
       },
       options: {
         responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: { legend: { display: false }, tooltip: tooltipCfg },
         scales: {
           x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
           y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor } },
@@ -123,12 +140,12 @@ export default function Dashboard() {
         datasets: [{
           label: 'Peminjaman', data: d.tren_peminjaman.map((x) => x.jumlah),
           borderColor: palette[1], backgroundColor: palette[1] + '33',
-          fill: true, tension: 0.35, pointRadius: 3,
+          fill: true, tension: 0.35, pointRadius: 3, pointHitRadius: 12,
         }],
       },
       options: {
         responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: { legend: { display: false }, tooltip: tooltipCfg },
         scales: {
           x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
           y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor }, beginAtZero: true },
@@ -144,7 +161,11 @@ export default function Dashboard() {
       },
       options: {
         responsive: true, maintainAspectRatio: false,
-        cutout: '62%', plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } } },
+        cutout: '62%',
+        plugins: {
+          legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } },
+          tooltip: { ...tooltipCfg, mode: 'nearest', intersect: false },
+        },
       },
     });
 
@@ -160,7 +181,7 @@ export default function Dashboard() {
       options: {
         responsive: true, maintainAspectRatio: false,
         indexAxis: 'y',
-        plugins: { legend: { display: false } },
+        plugins: { legend: { display: false }, tooltip: tooltipCfg },
         scales: {
           x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor }, beginAtZero: true },
           y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
