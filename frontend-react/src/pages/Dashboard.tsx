@@ -85,20 +85,28 @@ export default function Dashboard() {
 
     const mk = (ref: HTMLCanvasElement | null, cfg: any) => {
       if (!ref) return;
-      charts.current.push(new Chart(ref, cfg) as any);
+      const chart = new Chart(ref, cfg) as any;
+      const key = ref.parentElement?.parentElement?.querySelector('h3')?.textContent?.trim() ?? String(charts.current.length);
+      (window as any).__charts ??= {};
+      (window as any).__charts[key] = chart;
+      charts.current.push(chart);
     };
 
     const tooltipCfg = {
       enabled: true,
       intersect: false,
       mode: 'index' as const,
-      backgroundColor: theme === 'dark' ? 'rgba(10,27,46,0.92)' : 'rgba(255,255,255,0.96)',
+      backgroundColor: theme === 'dark' ? 'rgba(10,27,46,0.96)' : 'rgba(255,255,255,0.98)',
       titleColor: tickColor,
       bodyColor: tickColor,
       borderColor: gridColor,
       borderWidth: 1,
-      padding: 8,
+      padding: 9,
       displayColors: false,
+      titleFont: { size: 12, weight: 'bold' as const },
+      bodyFont: { size: 12 },
+      caretSize: 5,
+      cornerRadius: 8,
     };
 
     mk(catRef.current, {
@@ -125,7 +133,8 @@ export default function Dashboard() {
       },
       options: {
         responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { display: false }, tooltip: tooltipCfg },
+        interaction: { mode: 'index', intersect: false, axis: 'x' },
+        plugins: { legend: { display: false }, tooltip: { ...tooltipCfg, mode: 'index', axis: 'x' } },
         scales: {
           x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
           y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor } },
@@ -145,7 +154,8 @@ export default function Dashboard() {
       },
       options: {
         responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { display: false }, tooltip: tooltipCfg },
+        interaction: { mode: 'index', intersect: false, axis: 'x' },
+        plugins: { legend: { display: false }, tooltip: { ...tooltipCfg, mode: 'index', axis: 'x' } },
         scales: {
           x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
           y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor }, beginAtZero: true },
@@ -181,7 +191,8 @@ export default function Dashboard() {
       options: {
         responsive: true, maintainAspectRatio: false,
         indexAxis: 'y',
-        plugins: { legend: { display: false }, tooltip: tooltipCfg },
+        interaction: { mode: 'index', intersect: false, axis: 'y' },
+        plugins: { legend: { display: false }, tooltip: { ...tooltipCfg, mode: 'index', axis: 'y' } },
         scales: {
           x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor }, beginAtZero: true },
           y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
