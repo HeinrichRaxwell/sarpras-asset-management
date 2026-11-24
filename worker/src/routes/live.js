@@ -177,9 +177,12 @@ export function liveRoutes() {
   });
 
   // GPS asli: KRL Access by KAI + TransJakarta
+  // `tj=0` melewati snapshot TransJakarta: 3900 kendaraan ~400 KB per poll,
+  // cukup berat kalau klien tidak memintanya.
   r.get('/gps', async (c) => {
     try {
-      const [krl, tj] = await Promise.all([getGps('krl'), getGps('tj')]);
+      const wantTj = c.req.query('tj') !== '0';
+      const [krl, tj] = await Promise.all([getGps('krl'), wantTj ? getGps('tj') : Promise.resolve({ list: [], ts: null, source: null })]);
       c.header('Cache-Control', 'no-store');
       return c.json({
         fetched_at: new Date().toISOString(),
@@ -203,6 +206,7 @@ export function liveRoutes() {
             })),
         },
         transjakarta: {
+          enabled: wantTj,
           ts: tj.ts ?? null,
           source: tj.source ?? null,
           count: tj.list.length,

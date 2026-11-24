@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -48,7 +48,7 @@ interface GpsVehicle {
 interface GpsPayload {
   fetched_at: string;
   krl: { ts: number | null; source: string | null; count: number; age_ms: number; trains: GpsTrain[] };
-  transjakarta: { ts: number | null; source: string | null; count: number; vehicles: GpsVehicle[] };
+  transjakarta: { enabled: boolean; ts: number | null; source: string | null; count: number; vehicles: GpsVehicle[] };
 }
 interface LivePayload {
   generated_at: string;
@@ -130,6 +130,24 @@ function gpsIcon(color: string, pulse: boolean) {
   });
 }
 
+function RailNetwork({ routes }: { routes: RouteFile | null }) {
+  return (
+    <>
+      {routes?.relasi.map((r) => (
+        <Polyline
+          key={r.c}
+          positions={r.g.map(([lng, lat]) => [lat, lng] as [number, number])}
+          pathOptions={{ color: '#64748B', weight: 1.5, opacity: 0.55 }}
+        />
+      ))}
+    </>
+  );
+}
+
+// 770 relasi tidak berubah selama sesi; tanpa memo seluruh jaringan rel
+// digambar ulang tiap 3 detik bersama marker.
+const RailNetworkMemo = memo(RailNetwork);
+
 function FlyTo({ target }: { target: [number, number] | null }) {
   const map = useMap();
   useEffect(() => {
@@ -166,6 +184,8 @@ export default function PetaHidup() {
   const [selected, setSelected] = useState<number | null>(null);
   const [zoom, setZoom] = useState(5);
   const [tick, setTick] = useState(0);
+  const [tjOn, setTjOn] = useState(false);
+  const [tjConfirm, setTjConfirm] = useState(false);
   const timerRef = useRef<number | null>(null);
 
   const load = useCallback(async () => {
@@ -197,7 +217,7 @@ export default function PetaHidup() {
 
   const loadGps = useCallback(async () => {
     try {
-      const res = await fetch('/api/live/gps', {
+      const res = await fetch(`/api/live/gps${tjOn ? '' : '?tj=0'}`, {
         headers: { Authorization: `Bearer ${getToken()}` },
       });
       if (!res.ok) return;
@@ -205,7 +225,7 @@ export default function PetaHidup() {
     } catch {
       /* snapshot GPS opsional; jadwal tetap tampil */
     }
-  }, []);
+  }, [tjOn]);
 
   useEffect(() => {
     load();
@@ -268,7 +288,7 @@ export default function PetaHidup() {
     <>
       <PageHeader
         title="Live Map"
-        subtitle="Posisi kereta di seluruh jaringan perkeretaapian Indonesia — GPS langsung untuk KRL dan TransJakarta, estimasi jadwal GAPEKA untuk antarkota. Diperbarui tiap 3 detik."
+        subtitle="Posisi kereta di seluruh jaringan perkeretaapian Indonesia — GPS langsung untuk KRL, estimasi jadwal GAPEKA untuk antarkota, plus layer TransJakarta yang bisa diaktifkan sendiri. Diperbarui tiap 3 detik."
       />
       <PetaTabs />
 
@@ -284,7 +304,7 @@ export default function PetaHidup() {
           { l: 'Kereta Berjalan', v: data?.running ?? 0, accent: true },
           { l: 'Jadwal Hari Ini', v: data?.total_scheduled ?? 0 },
           { l: 'GPS KRL Aktif', v: gps?.krl.count ?? 0, gps: true },
-          { l: 'GPS TransJakarta', v: gps?.transjakarta.count ?? 0, gps: true },
+          { l: 'GPS TransJakarta', v: tjOn ? gps?.transjakarta.count ?? 0 : 'Nonaktif', gps: tjOn },
           { l: 'Diperbarui', v: ago },
         ].map((s: { l: string; v: number | string; accent?: boolean; gps?: boolean }) => (
           <div key={s.l} className="glass rounded-xl px-4 py-3">
@@ -296,6 +316,69 @@ export default function PetaHidup() {
           </div>
         ))}
       </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 text-[13px] font-semibold">
+            <span className={`h-2 w-2 rounded-full ${tjOn ? 'bg-[#F97316]' : 'bg-[var(--muted-foreground)]'}`} />
+            Layer TransJakarta
+          </div>
+          <p className="mt-0.5 text-[11.5px] text-muted">
+            {tjOn
+              ? `${gps?.transjakarta.count ?? 0} kendaraan aktif · hanya tampil pada zoom 11+ · memperberat render`
+              : 'Nonaktif. Sekitar 3.900 kendaraan diperbarui tiap 3 detik — mengaktifkan ini membuat peta lebih berat.'}
+          </p>
+        </div>
+        <button
+          onClick={() => (tjOn ? setTjOn(false) : setTjConfirm(true))}
+          className={`shrink-0 rounded-lg px-3.5 py-2 text-[12.5px] font-semibold transition-colors ${
+            tjOn
+              ? 'border border-[var(--border)] text-[var(--muted-foreground)] hover:border-red-400/60 hover:text-red-400'
+              : 'bg-[#F5B301] text-[#0A1B2E] hover:brightness-95'
+          }`}
+        >
+          {tjOn ? 'Matikan TransJakarta' : 'Aktifkan TransJakarta'}
+        </button>
+      </div>
+
+      {tjConfirm && (
+        <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/55 p-4" onClick={() => setTjConfirm(false)}>
+          <div
+            className="w-full max-w-md rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-2.5">
+              <span className="mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-500">
+                !
+              </span>
+              <div>
+                <h3 className="text-[15px] font-bold">Aktifkan layer TransJakarta?</h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                  Sekitar <strong>3.900 kendaraan</strong> akan digambar ulang tiap 3 detik. Peta bisa terasa lebih berat,
+                  terutama di perangkat kelas bawah. Marker hanya muncul saat zoom 11 atau lebih dekat.
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                onClick={() => setTjConfirm(false)}
+                className="rounded-lg border border-[var(--border)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--muted-foreground)] hover:border-[#F5B301]/60"
+              >
+                Batal
+              </button>
+              <button
+                onClick={() => {
+                  setTjOn(true);
+                  setTjConfirm(false);
+                }}
+                className="rounded-lg bg-[#F5B301] px-3.5 py-2 text-[12.5px] font-semibold text-[#0A1B2E] hover:brightness-95"
+              >
+                Ya, aktifkan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input
@@ -339,13 +422,7 @@ export default function PetaHidup() {
           />
           <FlyTo target={target} />
           <ZoomWatcher onZoom={setZoom} />
-          {routes?.relasi.map((r) => (
-            <Polyline
-              key={r.c}
-              positions={r.g.map(([lng, lat]) => [lat, lng] as [number, number])}
-              pathOptions={{ color: '#64748B', weight: 1.5, opacity: 0.55 }}
-            />
-          ))}
+          <RailNetworkMemo routes={routes} />
           {visible.map((t) => (
             <Marker
               key={t.id}
@@ -389,7 +466,8 @@ export default function PetaHidup() {
               </Popup>
             </Marker>
           ))}
-          {zoom >= 11 &&
+          {tjOn &&
+            zoom >= 11 &&
             gps?.transjakarta.vehicles
               .filter((v) => v.lat > -7 && v.lat < -6 && v.lng > 106 && v.lng < 107.2)
               .map((v) => (
@@ -428,9 +506,9 @@ export default function PetaHidup() {
           <span className="tabular-nums opacity-60">{gps?.krl.count ?? 0}</span>
         </span>
         <span className="flex items-center gap-1.5 text-muted">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#F97316] ring-2 ring-[#F97316]/30" />
+          <span className={`h-2.5 w-2.5 rounded-full ${tjOn ? 'bg-[#F97316] ring-2 ring-[#F97316]/30' : 'border border-dashed border-[var(--muted-foreground)]'}`} />
           GPS TransJakarta
-          <span className="tabular-nums opacity-60">{gps?.transjakarta.count ?? 0}</span>
+          <span className="tabular-nums opacity-60">{tjOn ? gps?.transjakarta.count ?? 0 : 'off'}</span>
         </span>
       </div>
 
