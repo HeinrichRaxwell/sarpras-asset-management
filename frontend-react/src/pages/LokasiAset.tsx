@@ -247,11 +247,11 @@ export default function LokasiAset() {
       >
         <div className="space-y-4">
           <Field label="Nama Lokasi" required error={errors.nama}>
-            <Input value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} placeholder="Ruang Server Lantai 2" />
+            <Input value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} placeholder="BTP Semarang" />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Gedung">
-              <Input value={form.gedung} onChange={(e) => setForm({ ...form, gedung: e.target.value })} placeholder="Gedung A" />
+              <Input value={form.gedung} onChange={(e) => setForm({ ...form, gedung: e.target.value })} placeholder="Kantor BTP Semarang" />
             </Field>
             <Field label="Lantai">
               <Input value={form.lantai} onChange={(e) => setForm({ ...form, lantai: e.target.value })} placeholder="2" />

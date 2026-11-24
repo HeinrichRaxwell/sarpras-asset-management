@@ -265,7 +265,7 @@ function CreateModal({ open, onClose, onDone }: { open: boolean; onClose: () => 
           <Input value={form.peminjam} onChange={(e) => set('peminjam', e.target.value)} placeholder="Nama lengkap" />
         </Field>
         <Field label="Unit / Bagian">
-          <Input value={form.unit} onChange={(e) => set('unit', e.target.value)} placeholder="Mis. Teknik Informatika" />
+          <Input value={form.unit} onChange={(e) => set('unit', e.target.value)} placeholder="Mis. Seksi Jalan Rel" />
         </Field>
         <Field label="Keperluan">
           <Textarea value={form.keperluan} onChange={(e) => set('keperluan', e.target.value)} placeholder="Tujuan peminjaman" />

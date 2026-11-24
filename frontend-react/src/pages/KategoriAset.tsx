@@ -162,7 +162,7 @@ export default function KategoriAset() {
       >
         <div className="space-y-4">
           <Field label="Nama Kategori" required error={errors.nama}>
-            <Input value={form?.nama ?? ''} onChange={(e) => setForm((f) => ({ ...f, nama: e.target.value }))} placeholder="Contoh: Peralatan Komputer" />
+            <Input value={form?.nama ?? ''} onChange={(e) => setForm((f) => ({ ...f, nama: e.target.value }))} placeholder="Contoh: Sarana Perawatan" />
           </Field>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field label="Umur Ekonomis (tahun)" error={errors.umur_ekonomis_tahun}>
@@ -173,7 +173,7 @@ export default function KategoriAset() {
             </Field>
           </div>
           <Field label="Akun Penyusutan">
-            <Input value={form?.akun_penyusutan ?? ''} onChange={(e) => setForm((f) => ({ ...f, akun_penyusutan: e.target.value }))} placeholder="Contoh: 1.2.3.05.00 - Beban Penyusutan Peralatan" />
+            <Input value={form?.akun_penyusutan ?? ''} onChange={(e) => setForm((f) => ({ ...f, akun_penyusutan: e.target.value }))} placeholder="Contoh: 1.2.3.05.00 - Beban Penyusutan Lokomotif" />
           </Field>
           <Field label="Deskripsi">
             <Textarea value={form?.deskripsi ?? ''} onChange={(e) => setForm((f) => ({ ...f, deskripsi: e.target.value }))} placeholder="Penjelasan singkat kategori..." />

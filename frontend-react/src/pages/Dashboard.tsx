@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Chart from 'chart.js/auto';
 import { api, can } from '@/lib/api';
-import { formatNumber, formatRupiah, formatDate } from '@/lib/utils';
+import { formatNumber, formatRupiah, formatDate, formatDateTime } from '@/lib/utils';
 import { useTheme } from '@/context/ThemeContext';
 import { useToast } from '@/context/ToastContext';
 import { PageHeader, EmptyState, Skeleton, Badge, statusType, Button } from '@/components/ui';
@@ -32,12 +32,12 @@ interface DashboardData {
   };
   recent_asset_log: {
     id: number;
-    kode_aset: string;
-    nama_aset: string;
+    aset_kode: string;
+    aset_nama: string | null;
     aksi: string;
-    deskripsi?: string;
-    petugas?: string;
-    created_at: string;
+    detail: string | null;
+    aktor: string | null;
+    waktu: string;
   }[];
 }
 
@@ -328,12 +328,12 @@ export default function Dashboard() {
               <tbody>
                 {d.recent_asset_log.map((r) => (
                   <tr key={r.id} className="border-t border-line">
-                    <td className="py-2.5 pr-3 font-mono text-[12px]">{r.kode_aset}</td>
-                    <td className="py-2.5 pr-3">{r.nama_aset}</td>
+                    <td className="py-2.5 pr-3 font-mono text-[12px]">{r.aset_kode}</td>
+                    <td className="py-2.5 pr-3">{r.aset_nama ?? '-'}</td>
                     <td className="py-2.5 pr-3"><Badge text={r.aksi} type={statusType(r.aksi)} /></td>
-                    <td className="py-2.5 pr-3 text-muted">{r.deskripsi ?? '-'}</td>
-                    <td className="py-2.5 pr-3 text-muted">{r.petugas ?? '-'}</td>
-                    <td className="py-2.5 text-muted">{formatDate(r.created_at)}</td>
+                    <td className="py-2.5 pr-3 text-muted">{r.detail ?? '-'}</td>
+                    <td className="py-2.5 pr-3 text-muted">{r.aktor ?? '-'}</td>
+                    <td className="py-2.5 text-muted">{formatDateTime(r.waktu)}</td>
                   </tr>
                 ))}
               </tbody>

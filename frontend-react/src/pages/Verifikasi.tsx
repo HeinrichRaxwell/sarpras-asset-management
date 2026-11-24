@@ -438,7 +438,7 @@ export default function Verifikasi() {
         <form id="form-item" onSubmit={submitItem} className="space-y-4" noValidate>
           {error && <div className="rounded-[10px] bg-danger/12 px-3 py-2.5 text-[12.5px] font-medium text-danger">{error}</div>}
           <Field label="Kode Aset" required>
-            <Input value={itemForm.aset_kode} onChange={(e) => setItemForm({ ...itemForm, aset_kode: e.target.value })} placeholder="AST-0001" />
+            <Input value={itemForm.aset_kode} onChange={(e) => setItemForm({ ...itemForm, aset_kode: e.target.value })} placeholder="AM-2020-0003" />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Ditemukan?" required>

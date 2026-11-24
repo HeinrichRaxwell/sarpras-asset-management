@@ -328,7 +328,7 @@ export default function ServisPreventif() {
               <Input
                 value={form.aset_kode}
                 onChange={(e) => setForm({ ...form, aset_kode: e.target.value })}
-                placeholder="AST-0001"
+                placeholder="AM-2020-0003"
               />
             </Field>
             <Field label="Tanggal Pelaksanaan">
@@ -349,7 +349,7 @@ export default function ServisPreventif() {
               <Input
                 value={form.vendor}
                 onChange={(e) => setForm({ ...form, vendor: e.target.value })}
-                placeholder="PT. Pemeliharaan Jaya"
+                placeholder="Balai Yasa Manggarai"
               />
             </Field>
           </div>
@@ -357,7 +357,7 @@ export default function ServisPreventif() {
             <Textarea
               value={form.masalah}
               onChange={(e) => setForm({ ...form, masalah: e.target.value })}
-              placeholder="Kalibrasi AC ruang server, ganti filter…"
+              placeholder="Perawatan berkala bogie dan rem…"
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">

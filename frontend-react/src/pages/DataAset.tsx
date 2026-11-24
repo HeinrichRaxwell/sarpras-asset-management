@@ -287,7 +287,7 @@ export default function DataAset() {
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Field label="Nama Aset" required error={errors.nama} className="md:col-span-2">
-            <Input value={form?.nama ?? ''} onChange={(e) => setForm((f) => ({ ...f, nama: e.target.value }))} placeholder="Contoh: Laptop Lenovo ThinkPad T14" />
+            <Input value={form?.nama ?? ''} onChange={(e) => setForm((f) => ({ ...f, nama: e.target.value }))} placeholder="Contoh: Lokomotif CC 206 13 05" />
           </Field>
           <Field label="Kategori" required error={errors.kategori_id}>
             <Select value={form?.kategori_id ?? ''} onChange={(e) => setForm((f) => ({ ...f, kategori_id: e.target.value ? Number(e.target.value) : null }))}>
