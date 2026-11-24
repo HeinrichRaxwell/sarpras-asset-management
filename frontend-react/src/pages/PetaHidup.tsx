@@ -98,23 +98,42 @@ const INDONESIA_BOUNDS: [[number, number], [number, number]] = [
 const INDONESIA_CENTER: [number, number] = [-2.4, 118];
 const POLL_MS = 3_000;
 
+// Bearing diukur dari utara (0° = utara), sedangkan SVG digambar menghadap
+// timur (0° = kanan). Kurangi 90° supaya rotasi cocok dengan arah jalur.
 function trainIcon(type: string, heading: number, selected: boolean) {
   const c = TYPE_COLOR[type] ?? '#CBD5E1';
-  const w = selected ? 26 : 19;
-  const h = selected ? 13 : 9.5;
-  const stroke = selected ? 2.2 : 1.3;
+  const w = selected ? 30 : 22;
+  const h = selected ? 15 : 11;
+  // Siluet per jenis: moncong membedakan KRL/Whoosh (aerodinamis) dari
+  // barang (kotak rata) dan antarkota (ujung membulat).
+  const nose =
+    type === 'whoosh'
+      ? '50%'
+      : type === 'krl'
+        ? '40% 12% 12% 40% / 50% 10% 10% 50%'
+        : type === 'freight'
+          ? '1px'
+          : '4px';
+  const body =
+    `width:${w}px;height:${h}px;border-radius:${nose};background:linear-gradient(90deg,${c} 0%,${c} 62%,` +
+    `color-mix(in srgb,${c} 62%,#0A1B2E) 100%);border:1px solid rgba(10,27,46,.92);` +
+    `box-shadow:0 1px 3px rgba(0,0,0,.45),inset 0 0 0 .5px rgba(255,255,255,.28);` +
+    `display:flex;align-items:center;gap:1px;padding:0 2px;box-sizing:border-box;`;
+  // Jendela/gerbong: barang pakai garis rapat, penumpang pakai jendela terang.
+  const inner =
+    type === 'freight'
+      ? `<i style="flex:1;height:1px;background:rgba(10,27,46,.5)"></i><i style="flex:1;height:1px;background:rgba(10,27,46,.5)"></i><i style="flex:1;height:1px;background:rgba(10,27,46,.5)"></i>`
+      : `<i style="display:block;width:2.5px;height:44%;border-radius:.5px;background:rgba(255,255,255,.85)"></i>` +
+        `<i style="display:block;width:2.5px;height:44%;border-radius:.5px;background:rgba(255,255,255,.85)"></i>` +
+        (selected ? `<i style="display:block;width:2.5px;height:44%;border-radius:.5px;background:rgba(255,255,255,.85)"></i>` : '');
   return L.divIcon({
     className: 'railpras-train-icon',
     iconSize: [w, h],
     iconAnchor: [w / 2, h / 2],
     html:
-      `<div style="width:${w}px;height:${h}px;border-radius:3px;background:${c};` +
-      `border:${stroke}px solid rgba(10,27,46,.9);box-shadow:0 1px 4px rgba(0,0,0,.5);` +
-      `transform:rotate(${heading}deg);display:flex;align-items:center;` +
-      `justify-content:space-between;padding:0 2px;box-sizing:border-box;">` +
-      `<i style="display:block;width:3px;height:60%;background:rgba(10,27,46,.55);border-radius:1px"></i>` +
-      `<i style="display:block;width:3px;height:60%;background:rgba(10,27,46,.55);border-radius:1px"></i>` +
-      `</div>`,
+      `<div style="width:${w}px;height:${h}px;transform:rotate(${heading - 90}deg);` +
+      `display:flex;align-items:center;justify-content:center;">` +
+      `<div style="${body}">${inner}</div></div>`,
   });
 }
 
@@ -288,9 +307,14 @@ export default function PetaHidup() {
     <>
       <PageHeader
         title="Live Map"
-        subtitle="Posisi kereta di seluruh jaringan perkeretaapian Indonesia — GPS langsung untuk KRL, estimasi jadwal GAPEKA untuk antarkota, plus layer TransJakarta yang bisa diaktifkan sendiri. Diperbarui tiap 3 detik."
+        subtitle="Posisi kereta di seluruh Indonesia — GPS langsung untuk KRL, estimasi GAPEKA untuk antarkota. Diperbarui tiap 3 detik."
+        subtitleClass="line-clamp-2 sm:line-clamp-none"
       />
       <PetaTabs />
+
+      {/* Mobile: peta adalah inti halaman, jadi dinaikkan ke atas KPI/filter.
+          Di desktop `lg:block` membuat order diabaikan → urutan dokumen asli. */}
+      <div className="flex flex-col lg:block">
 
       {err && (
         <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[13px] text-amber-200">
@@ -299,25 +323,36 @@ export default function PetaHidup() {
         </div>
       )}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="order-2 mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:order-none lg:grid-cols-5">
         {[
           { l: 'Kereta Berjalan', v: data?.running ?? 0, accent: true },
           { l: 'Jadwal Hari Ini', v: data?.total_scheduled ?? 0 },
           { l: 'GPS KRL Aktif', v: gps?.krl.count ?? 0, gps: true },
           { l: 'GPS TransJakarta', v: tjOn ? gps?.transjakarta.count ?? 0 : 'Nonaktif', gps: tjOn },
           { l: 'Diperbarui', v: ago },
-        ].map((s: { l: string; v: number | string; accent?: boolean; gps?: boolean }) => (
-          <div key={s.l} className="glass rounded-xl px-4 py-3">
-            <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-widest text-muted">
-              {s.gps ? <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" /> : null}
-              {s.l}
+        ].map((s: { l: string; v: number | string; accent?: boolean; gps?: boolean }, i: number) => (
+          <div
+            key={s.l}
+            className={`glass rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 ${
+              i === 4 ? 'col-span-2 lg:col-span-1' : ''
+            }`}
+          >
+            <div className="flex items-center gap-1.5 text-[9.5px] font-semibold uppercase tracking-wider text-muted sm:text-[10.5px] sm:tracking-widest">
+              {s.gps ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#22C55E]" /> : null}
+              <span className="truncate">{s.l}</span>
             </div>
-            <div className={`mt-1 text-[19px] font-extrabold tabular-nums ${s.accent ? 'text-[#F5B301]' : ''}`}>{s.v}</div>
+            <div
+              className={`mt-1 font-extrabold tabular-nums ${
+                typeof s.v === 'string' ? 'text-[13px] text-[var(--muted-foreground)]' : 'text-[17px] sm:text-[19px]'
+              } ${s.accent ? 'text-[#F5B301]' : ''}`}
+            >
+              {s.v}
+            </div>
           </div>
         ))}
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5">
+      <div className="order-2 mb-4 flex flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 sm:flex-row sm:items-center lg:order-none">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-[13px] font-semibold">
             <span className={`h-2 w-2 rounded-full ${tjOn ? 'bg-[#F97316]' : 'bg-[var(--muted-foreground)]'}`} />
@@ -331,7 +366,7 @@ export default function PetaHidup() {
         </div>
         <button
           onClick={() => (tjOn ? setTjOn(false) : setTjConfirm(true))}
-          className={`shrink-0 rounded-lg px-3.5 py-2 text-[12.5px] font-semibold transition-colors ${
+          className={`w-full shrink-0 rounded-lg px-3.5 py-2.5 text-[12.5px] font-semibold transition-colors sm:w-auto sm:py-2 ${
             tjOn
               ? 'border border-[var(--border)] text-[var(--muted-foreground)] hover:border-red-400/60 hover:text-red-400'
               : 'bg-[#F5B301] text-[#0A1B2E] hover:brightness-95'
@@ -342,9 +377,12 @@ export default function PetaHidup() {
       </div>
 
       {tjConfirm && (
-        <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/55 p-4" onClick={() => setTjConfirm(false)}>
+        <div
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-[#050B14]/80 p-4 backdrop-blur-md"
+          onClick={() => setTjConfirm(false)}
+        >
           <div
-            className="w-full max-w-md rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-2xl"
+            className="w-full max-w-md rounded-xl border border-[var(--border)] bg-[#FFFFFF] p-5 shadow-2xl dark:bg-[#0F1D30]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-2.5">
@@ -380,40 +418,45 @@ export default function PetaHidup() {
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="order-2 mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:order-none">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Cari kereta, kode, atau relasi…"
-          className="w-full max-w-xs rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-[13px] outline-none focus:border-[#F5B301]"
+          className="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-[13px] outline-none focus:border-[#F5B301] sm:max-w-xs"
         />
-        {types.map((t) => (
-          <button
-            key={t}
-            onClick={() => setTypeFilter(t)}
-            className={`rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors ${
-              typeFilter === t
-                ? 'bg-[#F5B301] text-[#0A1B2E]'
-                : 'border border-[var(--border)] text-[var(--muted-foreground)] hover:border-[#F5B301]/60'
-            }`}
-          >
-            {t === 'Semua' ? 'Semua' : TYPE_LABEL[t] ?? t}
-            <span className="ml-1.5 tabular-nums opacity-70">
-              {t === 'Semua' ? data?.running ?? 0 : counts[t] ?? 0}
-            </span>
-          </button>
-        ))}
+        {/* Mobile: chip dibiarkan satu baris geser, bukan membungkus jadi 4 baris. */}
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+          {types.map((t) => (
+            <button
+              key={t}
+              onClick={() => setTypeFilter(t)}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                typeFilter === t
+                  ? 'bg-[#F5B301] text-[#0A1B2E]'
+                  : 'border border-[var(--border)] text-[var(--muted-foreground)] hover:border-[#F5B301]/60'
+              }`}
+            >
+              {t === 'Semua' ? 'Semua' : TYPE_LABEL[t] ?? t}
+              <span className="ml-1.5 tabular-nums opacity-70">
+                {t === 'Semua' ? data?.running ?? 0 : counts[t] ?? 0}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="relative overflow-hidden rounded-xl border border-[var(--border)]">
+      <div className="relative order-1 overflow-hidden rounded-xl border border-[var(--border)] lg:order-none">
         <MapContainer
           center={INDONESIA_CENTER}
-          zoom={5}
-          minZoom={5}
+          zoom={4.5}
+          minZoom={4}
           maxZoom={13}
+          zoomSnap={0.1}
+          zoomDelta={0.5}
           maxBounds={INDONESIA_BOUNDS}
           maxBoundsViscosity={1}
-          style={{ height: 540, width: '100%' }}
+          className="h-[calc(100dvh-370px)] min-h-[300px] w-full sm:h-[540px] sm:min-h-0"
           scrollWheelZoom
         >
           <TileLayer
@@ -488,7 +531,7 @@ export default function PetaHidup() {
         </MapContainer>
       </div>
 
-      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-[11px]">
+      <div className="order-3 mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-[11px] lg:order-none">
         <span className="flex items-center gap-1.5 text-muted">
           <span className="h-[2px] w-4 rounded-full bg-slate-400" />
           Jaringan rel
@@ -512,8 +555,50 @@ export default function PetaHidup() {
         </span>
       </div>
 
+      </div>
+
       <div className="mt-5 overflow-hidden rounded-xl border border-[var(--border)]">
-        <div className="max-h-[420px] overflow-auto">
+        {/* Mobile: tabel 7 kolom tidak terbaca; pakai daftar kartu. */}
+        <div className="divide-y divide-[var(--border)] sm:hidden">
+          {visible.slice(0, 60).map((t) => (
+            <button
+              key={t.id}
+              onClick={() => {
+                setSelected(t.id);
+                setTarget([t.lat, t.lng]);
+              }}
+              className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left active:bg-[var(--accent)]/60"
+            >
+              <span
+                className="mt-1 h-2.5 w-4 shrink-0 rounded-[1px]"
+                style={{ background: TYPE_COLOR[t.type] ?? '#CBD5E1' }}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-1.5">
+                  <span className="truncate text-[13px] font-semibold">{t.name}</span>
+                  <span className="shrink-0 font-mono text-[10.5px] text-[var(--muted-foreground)]">{t.code}</span>
+                </span>
+                <span className="mt-0.5 block truncate font-mono text-[10.5px] text-[var(--muted-foreground)]">
+                  {t.relation}
+                </span>
+                <span className="mt-0.5 block truncate text-[11px] text-[var(--muted-foreground)]">
+                  {t.prev} → {t.next}
+                  {t.next_at ? ` · ${t.next_at}` : ''}
+                </span>
+              </span>
+              <span className="shrink-0 self-center text-[11px] font-semibold tabular-nums text-[#F5B301]">
+                {t.progress}%
+              </span>
+            </button>
+          ))}
+          {!visible.length && (
+            <div className="px-3 py-8 text-center text-[13px] text-[var(--muted-foreground)]">
+              {loading ? 'Memuat data kereta…' : 'Tidak ada kereta pada filter ini.'}
+            </div>
+          )}
+        </div>
+
+        <div className="hidden max-h-[420px] overflow-auto sm:block">
           <table className="w-full text-left text-[12.5px]">
             <thead className="sticky top-0 bg-[var(--card)] text-[11px] uppercase tracking-wide text-[var(--muted-foreground)]">
               <tr>

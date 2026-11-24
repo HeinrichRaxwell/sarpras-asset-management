@@ -31,6 +31,13 @@ h1, h2, h3, h4 {
   --glass-tint: 255 255 255;
   --radius-panel: 1.25rem;
   --radius-control: 0.625rem;
+  /* Alias semantik: dipakai komponen yang tidak memakai kelas tema Tailwind.
+     Tanpa ini `background: var(--card)` invalid dan panel jadi transparan. */
+  --card: oklch(0.982 0.003 240);
+  --border: oklch(0.2 0.03 245 / 0.14);
+  --foreground: oklch(0.2 0.03 245);
+  --muted-foreground: oklch(0.53 0.02 245);
+  --accent: oklch(0.96 0.005 240);
 }
 
 .dark {
@@ -41,6 +48,11 @@ h1, h2, h3, h4 {
   --color-ink: oklch(0.93 0.01 245);
   --color-muted: oklch(0.7 0.015 245);
   --color-line: oklch(1 0 0 / 0.1);
+  --card: oklch(0.19 0.03 245);
+  --border: oklch(1 0 0 / 0.12);
+  --foreground: oklch(0.93 0.01 245);
+  --muted-foreground: oklch(0.7 0.015 245);
+  --accent: oklch(0.24 0.03 245);
 }
 
 @layer base {
