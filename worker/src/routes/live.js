@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
 
-const SRC_TRAINS = 'https://168railway.com/api/web/simulation/trains';
-const SRC_REGION = 'https://168railway.com/api/web/simulation/trains-region';
-const SRC_ROUTES = 'https://168railway.com/api/web/simulation/routes';
+const SRC_CACHE = 'https://168railway.com/api-cache/simulation/trains.json';
+const SRC_ROUTES = 'https://168railway.com/api-cache/simulation/routes.json';
+const SRC_KRL = 'https://168railway.com/krl-live/snapshot.json';
+const SRC_TJ = 'https://168railway.com/tj-live/snapshot.json';
 
 const UA_HEADERS = {
   'User-Agent':
@@ -19,21 +20,20 @@ const UA_HEADERS = {
   'sec-ch-ua-platform': '"Windows"',
 };
 
-// Jadwal GAPEKA hanya berubah sekali sehari; posisi dihitung ulang tiap request
-// dari jadwal ter-cache sehingga klien aman polling 3 detik.
-const RAW_TTL_MS = 10 * 60_000;
-let cache = { at: 0, trains: null, region: null };
+// Jadwal GAPEKA harian; snapshot GPS berubah tiap beberapa detik
+const SCHEDULE_TTL_MS = 10 * 60_000;
+const GPS_TTL_MS = 4_000;
+
+let schedCache = { at: 0, body: null };
+let krlCache = { at: 0, list: null };
+let tjCache = { at: 0, list: null };
 
 function wibDayMs() {
   const wib = new Date(Date.now() + 7 * 3600_000);
-  return (
-    wib.getUTCHours() * 3600_000 +
-    wib.getUTCMinutes() * 60_000 +
-    wib.getUTCSeconds() * 1000
-  );
+  return wib.getUTCHours() * 3600_000 + wib.getUTCMinutes() * 60_000 + wib.getUTCSeconds() * 1000;
 }
 
-function bearing(a, b) {
+function bearingOf(a, b) {
   const toRad = (d) => (d * Math.PI) / 180;
   const y = Math.sin(toRad(b.lng - a.lng)) * Math.cos(toRad(b.lat));
   const x =
@@ -62,7 +62,7 @@ function positionAt(paths, t, overnight) {
       return {
         lat: a.lat + (b.lat - a.lat) * f,
         lng: a.lng + (b.lng - a.lng) * f,
-        bearing: bearing(a, b),
+        bearing: bearingOf(a, b),
         prev: a.st_name,
         next: b.st_name,
         next_at: b.usr_arriv,
@@ -79,15 +79,52 @@ async function fetchJson(url) {
   return res.json();
 }
 
-async function getSource() {
+async function getSchedule() {
   const now = Date.now();
-  if (cache.trains && now - cache.at < RAW_TTL_MS) return { ...cache, stale: false };
+  if (schedCache.body && now - schedCache.at < SCHEDULE_TTL_MS) return schedCache.body;
   try {
-    const [trains, region] = await Promise.all([fetchJson(SRC_TRAINS), fetchJson(SRC_REGION)]);
-    cache = { at: now, trains, region };
-    return { ...cache, stale: false };
+    const body = await fetchJson(SRC_CACHE);
+    schedCache = { at: now, body };
+    return body;
   } catch (err) {
-    if (cache.trains) return { ...cache, stale: true };
+    if (schedCache.body) return schedCache.body;
+    throw err;
+  }
+}
+
+// Snapshot GPS: array posisi, field dipetakan lewat kunci `f`
+function decodeSnapshot(list, fields, keys) {
+  const out = [];
+  for (const row of list ?? []) {
+    const o = {};
+    for (const k of keys) {
+      const i = fields.indexOf(k);
+      if (i >= 0) o[k] = row[i];
+    }
+    out.push(o);
+  }
+  return out;
+}
+
+async function getGps(kind) {
+  const now = Date.now();
+  const cache = kind === 'krl' ? krlCache : tjCache;
+  if (cache.list && now - cache.at < GPS_TTL_MS) return { list: cache.list, at: cache.at, fresh: false };
+
+  const url = kind === 'krl' ? SRC_KRL : SRC_TJ;
+  try {
+    const body = await fetchJson(url);
+    const fields = body.f ?? [];
+    const list =
+      kind === 'krl'
+        ? decodeSnapshot(body.trains, fields, ['train', 'lat', 'lon', 'at', 'next', 'route', 'state', 'prog', 'eta'])
+        : decodeSnapshot(body.vehicles, fields, ['id', 'lat', 'lon', 'route', 'trip', 'brg', 'spd', 'head']);
+    const next = { at: now, list, ts: body.ts, source: body.source };
+    if (kind === 'krl') krlCache = next;
+    else tjCache = next;
+    return { list, at: now, ts: body.ts, source: body.source, fresh: true };
+  } catch (err) {
+    if (cache.list) return { list: cache.list, at: cache.at, fresh: false };
     throw err;
   }
 }
@@ -96,61 +133,95 @@ export function liveRoutes() {
   const r = new Hono();
 
   r.get('/trains', async (c) => {
-    let src;
+    let sched;
     try {
-      src = await getSource();
+      sched = await getSchedule();
     } catch (err) {
-      return c.json({ error: err.message ?? 'Gagal menghubungi sumber data' }, 502);
+      return c.json({ error: err.message ?? 'Gagal memuat jadwal' }, 502);
     }
 
     const t = wibDayMs();
     const out = [];
-    const seen = new Set();
-
-    const push = (list, origin) => {
-      for (const tr of list ?? []) {
-        const pos = positionAt(tr.paths, t, tr.is_overnight);
-        if (!pos) continue;
-        const key = `${tr.tr_id}:${origin}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        out.push({
-          id: tr.tr_id,
-          code: tr.tr_cd,
-          name: tr.tr_name,
-          type: tr.tr_type ?? 'lain',
-          relation: tr.relation,
-          lat: Number(pos.lat.toFixed(6)),
-          lng: Number(pos.lng.toFixed(6)),
-          bearing: Math.round(pos.bearing),
-          prev: pos.prev,
-          next: pos.next,
-          next_at: pos.next_at,
-          progress: pos.progress,
-          scope: origin,
-        });
-      }
-    };
-
-    // regional dulu (Jabodetabek, 2512 jadwal) lalu nasional (569 jadwal antarkota)
-    push(src.region?.data, 'region');
-    push(src.trains?.data, 'nasional');
+    for (const tr of sched?.data ?? []) {
+      const pos = positionAt(tr.paths, t, tr.is_overnight);
+      if (!pos) continue;
+      out.push({
+        id: tr.tr_id,
+        code: tr.tr_cd,
+        name: tr.tr_name,
+        type: tr.tr_type ?? 'lain',
+        relation: tr.relation,
+        lat: Number(pos.lat.toFixed(6)),
+        lng: Number(pos.lng.toFixed(6)),
+        bearing: Math.round(pos.bearing),
+        prev: pos.prev,
+        next: pos.next,
+        next_at: pos.next_at,
+        progress: pos.progress,
+        gps: false,
+      });
+    }
 
     out.sort((a, b) => a.name.localeCompare(b.name));
 
     c.header('Cache-Control', 'no-store');
-    if (src.stale) c.header('X-Stale', '1');
     return c.json({
-      generated_at: src.region?.generated_at ?? src.trains?.generated_at ?? null,
+      generated_at: sched?.generated_at ?? null,
       fetched_at: new Date().toISOString(),
-      region: src.region?.region?.name ?? null,
-      live_gps: src.trains?.live_gps_count ?? 0,
-      total_scheduled: (src.trains?.total_trains ?? 0) + (src.region?.total_trains ?? 0),
-      tier: src.trains?.tier ?? null,
+      total_scheduled: sched?.total_trains ?? 0,
       running: out.length,
+      gps_count: 0,
       trains: out,
       source: '168railway.com',
     });
+  });
+
+  // GPS asli: KRL Access by KAI + TransJakarta
+  r.get('/gps', async (c) => {
+    try {
+      const [krl, tj] = await Promise.all([getGps('krl'), getGps('tj')]);
+      c.header('Cache-Control', 'no-store');
+      return c.json({
+        fetched_at: new Date().toISOString(),
+        krl: {
+          ts: krl.ts ?? null,
+          source: krl.source ?? null,
+          count: krl.list.length,
+          age_ms: Date.now() - krl.at,
+          trains: krl.list
+            .filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon))
+            .map((x) => ({
+              code: x.train,
+              route: x.route,
+              lat: x.lat,
+              lng: x.lon,
+              at: x.at,
+              next: x.next,
+              state: x.state,
+              progress: x.prog,
+              eta: x.eta,
+            })),
+        },
+        transjakarta: {
+          ts: tj.ts ?? null,
+          source: tj.source ?? null,
+          count: tj.list.length,
+          vehicles: tj.list
+            .filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon))
+            .map((x) => ({
+              id: x.id,
+              route: x.route,
+              lat: x.lat,
+              lng: x.lon,
+              bearing: x.brg,
+              speed: x.spd,
+              head: x.head,
+            })),
+        },
+      });
+    } catch (err) {
+      return c.json({ error: err.message ?? 'Gagal memuat GPS' }, 502);
+    }
   });
 
   r.get('/routes', async (c) => {

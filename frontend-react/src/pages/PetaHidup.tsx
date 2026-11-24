@@ -20,6 +20,35 @@ interface Train {
   next_at: string;
   progress: number;
   scope: string;
+  gps: boolean;
+}
+
+interface GpsTrain {
+  code: string;
+  route: string;
+  lat: number;
+  lng: number;
+  at: string | null;
+  next: string | null;
+  state: string;
+  progress: number;
+  eta: string | null;
+}
+
+interface GpsVehicle {
+  id: string;
+  route: string;
+  lat: number;
+  lng: number;
+  bearing: number | null;
+  speed: number | null;
+  head: string;
+}
+
+interface GpsPayload {
+  fetched_at: string;
+  krl: { ts: number | null; source: string | null; count: number; age_ms: number; trains: GpsTrain[] };
+  transjakarta: { ts: number | null; source: string | null; count: number; vehicles: GpsVehicle[] };
 }
 interface LivePayload {
   generated_at: string;
@@ -89,6 +118,18 @@ function trainIcon(type: string, heading: number, selected: boolean) {
   });
 }
 
+function gpsIcon(color: string, pulse: boolean) {
+  return L.divIcon({
+    className: 'railpras-gps-icon',
+    iconSize: pulse ? [16, 16] : [11, 11],
+    iconAnchor: pulse ? [8, 8] : [5.5, 5.5],
+    html:
+      `<div style="width:${pulse ? 16 : 11}px;height:${pulse ? 16 : 11}px;border-radius:50%;` +
+      `background:${color};border:${pulse ? 2.5 : 1.8}px solid #fff;` +
+      `box-shadow:0 0 0 ${pulse ? 4 : 2}px ${color}44,0 1px 5px rgba(0,0,0,.45)"></div>`,
+  });
+}
+
 function FlyTo({ target }: { target: [number, number] | null }) {
   const map = useMap();
   useEffect(() => {
@@ -97,9 +138,25 @@ function FlyTo({ target }: { target: [number, number] | null }) {
   return null;
 }
 
+// 4000 kendaraan TransJakarta hanya berguna di zoom kota; di zoom nasional
+// marker bertumpuk jadi satu titik dan biaya render tidak sepadan.
+function ZoomWatcher({ onZoom }: { onZoom: (z: number) => void }) {
+  const map = useMap();
+  useEffect(() => {
+    const fire = () => onZoom(map.getZoom());
+    fire();
+    map.on('zoomend', fire);
+    return () => {
+      map.off('zoomend', fire);
+    };
+  }, [map, onZoom]);
+  return null;
+}
+
 export default function PetaHidup() {
   const [data, setData] = useState<LivePayload | null>(null);
   const [routes, setRoutes] = useState<RouteFile | null>(null);
+  const [gps, setGps] = useState<GpsPayload | null>(null);
   const [err, setErr] = useState('');
   const [stale, setStale] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -107,6 +164,7 @@ export default function PetaHidup() {
   const [typeFilter, setTypeFilter] = useState('Semua');
   const [target, setTarget] = useState<[number, number] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
+  const [zoom, setZoom] = useState(5);
   const [tick, setTick] = useState(0);
   const timerRef = useRef<number | null>(null);
 
@@ -137,13 +195,29 @@ export default function PetaHidup() {
     }
   }, []);
 
+  const loadGps = useCallback(async () => {
+    try {
+      const res = await fetch('/api/live/gps', {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!res.ok) return;
+      setGps((await res.json()) as GpsPayload);
+    } catch {
+      /* snapshot GPS opsional; jadwal tetap tampil */
+    }
+  }, []);
+
   useEffect(() => {
     load();
-    timerRef.current = window.setInterval(load, POLL_MS);
+    loadGps();
+    timerRef.current = window.setInterval(() => {
+      load();
+      loadGps();
+    }, POLL_MS);
     return () => {
       if (timerRef.current) window.clearInterval(timerRef.current);
     };
-  }, [load]);
+  }, [load, loadGps]);
 
   useEffect(() => {
     fetch('/rail-routes.json')
@@ -194,7 +268,7 @@ export default function PetaHidup() {
     <>
       <PageHeader
         title="Live Map"
-        subtitle="Posisi kereta di seluruh jaringan perkeretaapian Indonesia, dihitung dari jadwal GAPEKA dan disegarkan tiap 3 detik."
+        subtitle="Posisi kereta di seluruh jaringan perkeretaapian Indonesia — GPS langsung untuk KRL dan TransJakarta, estimasi jadwal GAPEKA untuk antarkota. Diperbarui tiap 3 detik."
       />
       <PetaTabs />
 
@@ -205,15 +279,19 @@ export default function PetaHidup() {
         </div>
       )}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {[
           { l: 'Kereta Berjalan', v: data?.running ?? 0, accent: true },
           { l: 'Jadwal Hari Ini', v: data?.total_scheduled ?? 0 },
-          { l: 'Kontributor GPS', v: data?.live_gps ?? 0 },
+          { l: 'GPS KRL Aktif', v: gps?.krl.count ?? 0, gps: true },
+          { l: 'GPS TransJakarta', v: gps?.transjakarta.count ?? 0, gps: true },
           { l: 'Diperbarui', v: ago },
-        ].map((s) => (
+        ].map((s: { l: string; v: number | string; accent?: boolean; gps?: boolean }) => (
           <div key={s.l} className="glass rounded-xl px-4 py-3">
-            <div className="text-[10.5px] font-semibold uppercase tracking-widest text-muted">{s.l}</div>
+            <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-widest text-muted">
+              {s.gps ? <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" /> : null}
+              {s.l}
+            </div>
             <div className={`mt-1 text-[19px] font-extrabold tabular-nums ${s.accent ? 'text-[#F5B301]' : ''}`}>{s.v}</div>
           </div>
         ))}
@@ -260,6 +338,7 @@ export default function PetaHidup() {
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <FlyTo target={target} />
+          <ZoomWatcher onZoom={setZoom} />
           {routes?.relasi.map((r) => (
             <Polyline
               key={r.c}
@@ -288,6 +367,46 @@ export default function PetaHidup() {
               </Popup>
             </Marker>
           ))}
+          {gps?.krl.trains.map((k) => (
+            <Marker
+              key={`gps-krl-${k.code}-${k.route}`}
+              position={[k.lat, k.lng]}
+              icon={gpsIcon('#22C55E', true)}
+              zIndexOffset={1000}
+            >
+              <Popup>
+                <div className="text-[12px] leading-relaxed">
+                  <strong>KRL {k.code}</strong>
+                  <span className="ml-1 rounded bg-green-500/15 px-1 text-[10px] font-semibold text-green-600">GPS</span>
+                  <br />
+                  {k.route}
+                  <br />
+                  {k.state === 'DI' ? `Di ${k.at ?? '-'}` : `Menuju ${k.next ?? '-'}`}
+                  {k.eta ? ` · ETA ${k.eta}` : ''}
+                  <br />
+                  Sumber: Access by KAI
+                </div>
+              </Popup>
+            </Marker>
+          ))}
+          {zoom >= 11 &&
+            gps?.transjakarta.vehicles
+              .filter((v) => v.lat > -7 && v.lat < -6 && v.lng > 106 && v.lng < 107.2)
+              .map((v) => (
+                <Marker key={`gps-tj-${v.id}`} position={[v.lat, v.lng]} icon={gpsIcon('#F97316', false)} zIndexOffset={500}>
+                  <Popup>
+                    <div className="text-[12px] leading-relaxed">
+                      <strong>{v.id}</strong>
+                      <span className="ml-1 rounded bg-orange-500/15 px-1 text-[10px] font-semibold text-orange-600">GPS</span>
+                      <br />
+                      Koridor {v.route}
+                      {v.speed != null ? ` · ${v.speed} km/j` : ''}
+                      <br />
+                      {v.head}
+                    </div>
+                  </Popup>
+                </Marker>
+              ))}
         </MapContainer>
       </div>
 
@@ -303,6 +422,16 @@ export default function PetaHidup() {
             <span className="tabular-nums opacity-60">{counts[k] ?? 0}</span>
           </span>
         ))}
+        <span className="flex items-center gap-1.5 text-muted">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E] ring-2 ring-[#22C55E]/30" />
+          GPS KRL
+          <span className="tabular-nums opacity-60">{gps?.krl.count ?? 0}</span>
+        </span>
+        <span className="flex items-center gap-1.5 text-muted">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#F97316] ring-2 ring-[#F97316]/30" />
+          GPS TransJakarta
+          <span className="tabular-nums opacity-60">{gps?.transjakarta.count ?? 0}</span>
+        </span>
       </div>
 
       <div className="mt-5 overflow-hidden rounded-xl border border-[var(--border)]">
