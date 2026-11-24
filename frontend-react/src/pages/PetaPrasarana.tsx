@@ -48,12 +48,19 @@ const INDONESIA_CENTER: [number, number] = [-2.5, 118];
 
 function FitBounds({ pts }: { pts: [number, number][] }) {
   const map = useMap();
+  const done = useRef(false);
   useEffect(() => {
-    if (pts.length > 1) {
-      map.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 8 });
+    if (done.current || pts.length < 2) return;
+    done.current = true;
+    // Container baru terukur setelah layout+zoom CSS selesai; tanpa invalidateSize
+    // fitBounds memakai ukuran 0 dan hasilnya memotong wilayah timur.
+    requestAnimationFrame(() => {
+      map.invalidateSize();
+      const w = map.getSize().x;
+      map.setMinZoom(w < 520 ? 3.6 : w < 900 ? 4.4 : 5);
+      map.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 8 });
       map.setMaxBounds(INDONESIA_BOUNDS);
-      map.setMinZoom(5);
-    }
+    });
   }, [pts, map]);
   return null;
 }
@@ -152,7 +159,12 @@ export default function PetaPrasarana() {
       .map((t) => ({ lat: t.lat as number, lng: t.lng as number, title: t.nama, sub: `${t.panjang ?? '-'} m · ${t.wilker}` })),
     [data, wilker, term]);
 
-  const totalAktif = ptsStasiun.length + ptsJembatan.length + linesLintas.length + ptsGudang.length + ptsTerowongan.length;
+  const totalAktif =
+    (active.stasiun ? ptsStasiun.length : 0) +
+    (active.jembatan ? ptsJembatan.length : 0) +
+    (active.lintas ? linesLintas.length : 0) +
+    (active.gudang ? ptsGudang.length : 0) +
+    (active.terowongan ? ptsTerowongan.length : 0);
 
 
 
@@ -161,6 +173,11 @@ export default function PetaPrasarana() {
       (!term || norm(s.nama).includes(term) || s.kode.toLowerCase().includes(term)))
       .sort((a, b) => a.nama.localeCompare(b.nama)),
     [namedStasiun, wilker, term]);
+
+  const fitPts = useMemo(
+    () => [...ptsStasiun, ...ptsJembatan, ...ptsGudang, ...ptsTerowongan].map((p) => [p.lat, p.lng] as [number, number]),
+    [ptsStasiun, ptsJembatan, ptsGudang, ptsTerowongan],
+  );
 
   const stasiunTampil = useMemo(() => stasiunList.slice(0, limit), [stasiunList, limit]);
 
@@ -182,7 +199,7 @@ export default function PetaPrasarana() {
             <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
               <MapPin className="h-4 w-4 text-[#F5B301]" />
               <span className="text-[12px] font-bold uppercase tracking-[0.16em]">Peta Sebaran</span>
-              <span className="ml-auto text-[10.5px] uppercase tracking-widest text-muted">{totalAktif} titik tampil</span>
+              <span className="ml-auto text-[10.5px] uppercase tracking-widest text-muted">{totalAktif} objek tampil</span>
             </div>
             {active.lintas && (
               <div className="border-b border-line bg-surface-2/40 px-5 py-2 text-[11.5px] text-muted">
@@ -190,8 +207,8 @@ export default function PetaPrasarana() {
                 {lintasTanpaGeo > 0 && <> · {lintasTanpaGeo} lintas belum punya rel penghubung di data sumber (tidak digambar sebagai garis lurus)</>}
               </div>
             )}
-            <div className="flex flex-col gap-2 border-b border-line px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:px-5">
-              <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+            <div className="relative border-b border-line">
+              <div className="flex gap-1.5 overflow-x-auto px-3 py-2.5 [mask-image:linear-gradient(to_right,#000_calc(100%-40px),transparent)] sm:flex-wrap sm:items-center sm:gap-2 sm:px-5 sm:py-2.5 sm:[mask-image:none]">
                 {LAYERS.map((l) => (
                   <button key={l.key} onClick={() => setActive((a) => ({ ...a, [l.key]: !a[l.key] }))}
                     className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[10.5px] font-bold uppercase tracking-wider transition-opacity sm:gap-2 sm:px-3 sm:text-[11px] ${active[l.key] ? 'opacity-100' : 'opacity-35'}`}
@@ -201,27 +218,27 @@ export default function PetaPrasarana() {
                   </button>
                 ))}
               </div>
-              <div className="flex gap-2 sm:ml-auto">
-                <select value={wilker} onChange={(e) => { setWilker(e.target.value); setLimit(60); }}
-                  className="min-w-0 flex-1 rounded-[10px] border border-line bg-white/50 px-2.5 py-1.5 text-[12px] text-ink dark:bg-white/5 sm:w-auto sm:text-[12.5px]">
-                  {wilkerList.map((w) => <option key={w} value={w}>{w}</option>)}
-                </select>
-                <div className="relative min-w-0 flex-1 sm:flex-none">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-                  <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} placeholder="Cari nama/kode…"
-                    className="w-full rounded-[10px] border border-line bg-white/50 py-1.5 pl-9 pr-3 text-[12px] text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none dark:bg-white/5 sm:w-44 sm:text-[12.5px]" />
-                </div>
+            </div>
+            <div className="flex gap-2 border-b border-line px-3 py-2.5 sm:justify-end sm:px-5">
+              <select value={wilker} onChange={(e) => { setWilker(e.target.value); setLimit(60); }}
+                className="min-w-0 flex-1 rounded-[10px] border border-line bg-white/50 px-2.5 py-1.5 text-[12px] text-ink dark:bg-white/5 sm:w-auto sm:flex-none sm:text-[12.5px]">
+                {wilkerList.map((w) => <option key={w} value={w}>{w}</option>)}
+              </select>
+              <div className="relative min-w-0 flex-1 sm:flex-none">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(60); }} placeholder="Cari nama/kode…"
+                  className="w-full rounded-[10px] border border-line bg-white/50 py-1.5 pl-9 pr-3 text-[12px] text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none dark:bg-white/5 sm:w-44 sm:text-[12.5px]" />
               </div>
             </div>
             <div className="relative h-[52vw] max-h-[430px] min-h-[240px] sm:h-[640px] sm:max-h-none">
-              <MapContainer center={INDONESIA_CENTER} zoom={5} minZoom={5} maxZoom={12}
+              <MapContainer center={INDONESIA_CENTER} zoom={5} maxZoom={12} zoomSnap={0.1} zoomDelta={0.5}
                   maxBounds={INDONESIA_BOUNDS} maxBoundsViscosity={1} preferCanvas
-                  scrollWheelZoom className="h-full w-full" attributionControl={false}>
+                  scrollWheelZoom className="h-full w-full">
                 <TileLayer
                   url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                   maxZoom={19}
                 />
-                <FitBounds pts={[...ptsStasiun, ...ptsJembatan, ...ptsGudang, ...ptsTerowongan].slice(0, 400).map((p) => [p.lat, p.lng])} />
+                <FitBounds pts={fitPts} />
 
                 {active.stasiun && ptsStasiun.slice(0, 1200).map((p, i) => (
                   <CircleMarker key={`st-${i}`} center={[p.lat, p.lng]} radius={4}

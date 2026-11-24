@@ -100,7 +100,15 @@ const POLL_MS = 3_000;
 
 // Bearing diukur dari utara (0° = utara), sedangkan SVG digambar menghadap
 // timur (0° = kanan). Kurangi 90° supaya rotasi cocok dengan arah jalur.
+const iconCache = new Map<string, L.DivIcon>();
+
 function trainIcon(type: string, heading: number, selected: boolean) {
+  // Ikon dibangun ulang tiap poll (337 marker / 3 detik). Kuantisasi arah ke 3°
+  // membuat cache kecil (~120 entri) sementara rotasi tetap mulus secara visual.
+  const deg = Math.round(((heading - 90) % 360) / 3) * 3;
+  const key = `${type}|${deg}|${selected ? 1 : 0}`;
+  const hit = iconCache.get(key);
+  if (hit) return hit;
   const c = TYPE_COLOR[type] ?? '#CBD5E1';
   const w = selected ? 30 : 22;
   const h = selected ? 15 : 11;
@@ -126,15 +134,17 @@ function trainIcon(type: string, heading: number, selected: boolean) {
       : `<i style="display:block;width:2.5px;height:44%;border-radius:.5px;background:rgba(255,255,255,.85)"></i>` +
         `<i style="display:block;width:2.5px;height:44%;border-radius:.5px;background:rgba(255,255,255,.85)"></i>` +
         (selected ? `<i style="display:block;width:2.5px;height:44%;border-radius:.5px;background:rgba(255,255,255,.85)"></i>` : '');
-  return L.divIcon({
+  const icon = L.divIcon({
     className: 'railpras-train-icon',
     iconSize: [w, h],
     iconAnchor: [w / 2, h / 2],
     html:
-      `<div style="width:${w}px;height:${h}px;transform:rotate(${heading - 90}deg);` +
+      `<div style="width:${w}px;height:${h}px;transform:rotate(${deg}deg);` +
       `display:flex;align-items:center;justify-content:center;">` +
       `<div style="${body}">${inner}</div></div>`,
   });
+  iconCache.set(key, icon);
+  return icon;
 }
 
 function gpsIcon(color: string, pulse: boolean) {
