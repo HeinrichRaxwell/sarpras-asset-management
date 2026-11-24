@@ -156,7 +156,7 @@ export function AppShell({ title }: { title: string }) {
       {/* Mobile overlay */}
       {open && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-[1090] bg-[#050B14]/65 backdrop-blur-[2px] lg:hidden"
           onClick={() => setOpen(false)}
         />
       )}
@@ -164,7 +164,10 @@ export function AppShell({ title }: { title: string }) {
       {/* Sidebar */}
       <aside
         className={cn(
-          'glass fixed inset-y-0 left-0 z-50 flex flex-col rounded-r-[1.25rem] transition-[transform,width] duration-300 lg:translate-x-0',
+          'glass fixed inset-y-0 left-0 z-[1100] flex flex-col rounded-r-[1.25rem] transition-[transform,width] duration-300 lg:translate-x-0 lg:z-50',
+          // Drawer mobile harus opak: `glass` tembus pandang dan membuat label menu
+          // bertabrakan dengan teks halaman di belakangnya.
+          'max-lg:!bg-white max-lg:!backdrop-blur-none dark:max-lg:!bg-[#0B1524]',
           collapsed ? 'w-[76px]' : 'w-[86vw] max-w-[300px] lg:w-[264px]',
           open ? 'translate-x-0' : '-translate-x-full'
         )}
@@ -198,7 +201,7 @@ export function AppShell({ title }: { title: string }) {
           </button>
         </div>
         {nav}
-        <div className="px-2 pb-4">
+        <div className="px-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button
             onClick={logout}
             title={collapsed ? 'Keluar' : undefined}

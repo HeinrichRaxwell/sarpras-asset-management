@@ -41,6 +41,17 @@ h1, h2, h3, h4 {
   --ui-scale: 1;
 }
 
+/* ---------------------------------------------------------------------------
+   Leaflet: pane internalnya memakai z-index 400–1000 sehingga bisa menembus
+   drawer/modal aplikasi. `isolation` mengurungnya dalam stacking context sendiri.
+--------------------------------------------------------------------------- */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+  font: inherit;
+  background: #E8EDF2;
+}
+
 /* Skala tampilan: 100% terasa terlalu dekat di layar desktop, jadi default
    dirender 70%. Mobile tetap 1 karena di sana ruangnya sudah sempit.
    `zoom` (bukan transform) agar layout & scroll ikut menyesuaikan. */
