@@ -133,8 +133,8 @@ export default function Dashboard() {
       },
       options: {
         responsive: true, maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false, axis: 'x' },
-        plugins: { legend: { display: false }, tooltip: { ...tooltipCfg, mode: 'index', axis: 'x' } },
+        interaction: { mode: 'index', intersect: true },
+        plugins: { legend: { display: false }, tooltip: { ...tooltipCfg, mode: 'index', intersect: true } },
         scales: {
           x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
           y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor } },
@@ -154,8 +154,8 @@ export default function Dashboard() {
       },
       options: {
         responsive: true, maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false, axis: 'x' },
-        plugins: { legend: { display: false }, tooltip: { ...tooltipCfg, mode: 'index', axis: 'x' } },
+        interaction: { mode: 'nearest', intersect: false, axis: 'x' },
+        plugins: { legend: { display: false }, tooltip: { ...tooltipCfg, mode: 'nearest', axis: 'x' } },
         scales: {
           x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
           y: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor }, beginAtZero: true },
