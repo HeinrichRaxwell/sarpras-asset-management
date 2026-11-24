@@ -94,10 +94,10 @@ function FitBounds({ pts }: { pts: [number, number][] }) {
     // fitBounds memakai ukuran 0 dan hasilnya memotong wilayah timur.
     requestAnimationFrame(() => {
       map.invalidateSize();
+      map.setMaxBounds(INDONESIA_BOUNDS);
       const w = map.getSize().x;
       map.setMinZoom(w < 520 ? 3.6 : w < 900 ? 4.4 : 5);
       map.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 8 });
-      map.setMaxBounds(INDONESIA_BOUNDS);
     });
   }, [pts, map]);
   return null;
@@ -273,6 +273,7 @@ export default function PetaPrasarana() {
                   maxBounds={INDONESIA_BOUNDS} maxBoundsViscosity={1} preferCanvas
                   scrollWheelZoom className="h-full w-full">
                 <TileLayer
+                  attribution='&copy; OpenStreetMap'
                   url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                   maxZoom={19}
                 />
