@@ -12,6 +12,12 @@
 /rail-routes.json
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/robots.txt
+  Cache-Control: public, max-age=3600
+
+/sitemap.xml
+  Cache-Control: public, max-age=3600
+
 # Dokumen HTML: selalu revalidasi agar bundle baru cepat terpakai
 /
   Cache-Control: public, max-age=0, must-revalidate
