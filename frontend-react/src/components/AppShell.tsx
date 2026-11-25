@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard, Package, Warehouse, Tags, MapPin, TrendingDown, Wallet,
   ArrowLeftRight, Repeat, Wrench, ShieldCheck, ClipboardCheck, History,
-  Trash2, FileText, Users, Settings, LogOut, Moon, Sun, X, Eye, TrainFront, Menu,
+  Trash2, FileText, Users, Settings, LogOut, Moon, Sun, X, PanelLeft, Eye, TrainFront, Menu,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getUser, clearAuth } from '@/lib/api';
@@ -70,6 +70,7 @@ const NAV: NavGroup[] = [
 
 export function AppShell({ title }: { title: string }) {
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -113,7 +114,7 @@ export function AppShell({ title }: { title: string }) {
     <div ref={navScrollRef} onScroll={handleNavScroll} className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-4">
       {NAV.map((group, gi) => (
         <div key={gi} className="mb-1">
-          {group.label && (
+          {group.label && !collapsed && (
             <div className="px-3 pt-3 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-muted">
               {group.label}
             </div>
@@ -125,9 +126,11 @@ export function AppShell({ title }: { title: string }) {
                 key={it.to}
                 to={it.to}
                 onClick={() => setOpen(false)}
+                title={collapsed ? it.label : undefined}
                 className={({ isActive }) =>
                   cn(
-                    'group relative flex items-center gap-2.5 rounded-[10px] px-3 py-2 text-[13.5px] font-medium transition-colors',
+                    'group relative flex items-center gap-2.5 rounded-[10px] font-medium transition-colors',
+                    collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2 text-[13.5px]',
                     isActive || (it.to === '/peta-prasarana' && pathname.startsWith('/peta-'))
                       ? 'bg-brand text-white shadow-sm'
                       : 'text-ink hover:bg-brand-soft'
@@ -135,7 +138,12 @@ export function AppShell({ title }: { title: string }) {
                 }
               >
                 <it.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
-                <span className="truncate">{it.label}</span>
+                {!collapsed && <span className="truncate">{it.label}</span>}
+                {collapsed && (
+                  <span className="pointer-events-none absolute left-full z-50 ml-2 hidden whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11.5px] font-medium text-white shadow-lg group-hover:block">
+                    {it.label}
+                  </span>
+                )}
               </NavLink>
             ))}
         </div>
@@ -156,21 +164,37 @@ export function AppShell({ title }: { title: string }) {
       {/* Sidebar */}
       <aside
         className={cn(
-          'glass fixed inset-y-0 left-0 z-[1100] flex w-[86vw] max-w-[300px] flex-col rounded-r-[1.25rem] transition-transform duration-300 lg:z-50 lg:w-[264px] lg:translate-x-0',
+          'glass fixed inset-y-0 left-0 z-[1100] flex flex-col rounded-r-[1.25rem] transition-[transform,width] duration-300 lg:translate-x-0 lg:z-50',
           // Drawer mobile harus opak: `glass` tembus pandang dan membuat label menu
           // bertabrakan dengan teks halaman di belakangnya.
           'max-lg:!bg-white max-lg:!backdrop-blur-none dark:max-lg:!bg-[#0B1524]',
+          collapsed ? 'w-[76px]' : 'w-[86vw] max-w-[300px] lg:w-[264px]',
           open ? 'translate-x-0' : '-translate-x-full'
         )}
       >
-        <div className="flex items-center gap-2.5 px-3 py-5">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#0A1B2E] to-[#F5B301] text-[13px] font-extrabold text-white">
-            RP
-          </div>
-          <div className="leading-tight">
-            <div className="text-[14px] font-bold tracking-tight">RAILPRAS</div>
-            <div className="text-[10px] text-muted">Asset Management</div>
-          </div>
+        <div className={cn('relative flex items-center gap-2.5 px-3 py-5', collapsed && 'justify-center px-2')}>
+          {!collapsed && (
+            <>
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#0A1B2E] to-[#F5B301] text-[13px] font-extrabold text-white">
+                RP
+              </div>
+              <div className="leading-tight">
+                <div className="text-[14px] font-bold tracking-tight">RAILPRAS</div>
+                <div className="text-[10px] text-muted">Asset Management</div>
+              </div>
+            </>
+          )}
+          <button
+            onClick={() => setCollapsed((s) => !s)}
+            title={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
+            aria-label={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
+            className={cn(
+              'icon-btn shrink-0',
+              collapsed ? 'lg:!grid max-lg:!hidden' : 'ml-auto hidden lg:!grid max-lg:!hidden'
+            )}
+          >
+            <PanelLeft className="h-5 w-5" strokeWidth={1.8} />
+          </button>
           <button className="ml-auto lg:hidden" onClick={() => setOpen(false)} aria-label="Tutup menu">
             <X className="h-5 w-5" />
           </button>
@@ -179,16 +203,20 @@ export function AppShell({ title }: { title: string }) {
         <div className="px-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button
             onClick={logout}
-            className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-[13.5px] font-medium text-danger transition-colors hover:bg-danger/10"
+            title={collapsed ? 'Keluar' : undefined}
+            className={cn(
+              'flex w-full items-center gap-2.5 rounded-[10px] py-2 text-[13.5px] font-medium text-danger transition-colors hover:bg-danger/10',
+              collapsed ? 'justify-center px-0' : 'px-3'
+            )}
           >
             <LogOut className="h-[18px] w-[18px]" strokeWidth={1.8} />
-            Keluar
+            {!collapsed && 'Keluar'}
           </button>
         </div>
       </aside>
 
       {/* Main */}
-      <div className="flex min-w-0 flex-1 flex-col lg:ml-[264px]">
+      <div className={cn('flex min-w-0 flex-1 flex-col transition-[margin] duration-300', collapsed ? 'lg:ml-[76px]' : 'lg:ml-[264px]')}>
         <header className="glass sticky top-0 z-30 flex h-16 items-center gap-2 rounded-none border-x-0 border-t-0 px-3 sm:px-5">
           <button
             onClick={() => setOpen(true)}
