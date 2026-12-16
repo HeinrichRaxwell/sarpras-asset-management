@@ -17,6 +17,8 @@ const Mutasi = lazy(() => import('@/pages/Mutasi'));
 const ServisKuratif = lazy(() => import('@/pages/ServisKuratif'));
 const ServisPreventif = lazy(() => import('@/pages/ServisPreventif'));
 const Verifikasi = lazy(() => import('@/pages/Verifikasi'));
+const PetaPrasarana = lazy(() => import('@/pages/PetaPrasarana'));
+const PetaHidup = lazy(() => import('@/pages/PetaHidup'));
 const AuditTrail = lazy(() => import('@/pages/AuditTrail'));
 const Penghapusan = lazy(() => import('@/pages/Penghapusan'));
 const LaporanKIR = lazy(() => import('@/pages/LaporanKIR'));
@@ -43,7 +45,7 @@ export default function App() {
     <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/" element={<RequireAuth><AppShell title="SARPRAS AM" /></RequireAuth>}>
+        <Route path="/" element={<RequireAuth><AppShell title="RAILPRAS" /></RequireAuth>}>
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="aset" element={<DataAset />} />
@@ -57,6 +59,8 @@ export default function App() {
           <Route path="servis-kuratif" element={<ServisKuratif />} />
           <Route path="servis-preventif" element={<ServisPreventif />} />
           <Route path="verifikasi" element={<Verifikasi />} />
+          <Route path="peta-prasarana" element={<PetaPrasarana />} />
+          <Route path="peta-hidup" element={<PetaHidup />} />
           <Route path="audit" element={<AuditTrail />} />
           <Route path="penghapusan" element={<Penghapusan />} />
           <Route path="kir" element={<LaporanKIR />} />

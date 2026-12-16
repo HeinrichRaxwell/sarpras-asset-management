@@ -97,12 +97,22 @@ export function statusType(s: string): keyof typeof badgeMap {
 }
 
 /* ---------------- Page header ---------------- */
-export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+export function PageHeader({
+  title,
+  subtitle,
+  subtitleClass,
+  action,
+}: {
+  title: string;
+  subtitle?: string;
+  subtitleClass?: string;
+  action?: ReactNode;
+}) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div>
         <h2 className="text-2xl font-extrabold tracking-tight">{title}</h2>
-        {subtitle && <p className="mt-1 text-[13px] text-muted">{subtitle}</p>}
+        {subtitle && <p className={`mt-1 text-[13px] text-muted ${subtitleClass ?? ''}`}>{subtitle}</p>}
       </div>
       {action}
     </div>

@@ -1,0 +1,38 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /login
+Disallow: /dashboard
+Disallow: /aset
+Disallow: /peminjaman
+Disallow: /mutasi
+Disallow: /servis-kuratif
+Disallow: /servis-preventif
+Disallow: /penghapusan
+Disallow: /pengguna
+Disallow: /pengaturan
+Disallow: /audit
+Disallow: /verifikasi
+Disallow: /gudang
+Disallow: /kategori
+Disallow: /lokasi
+Disallow: /penyusutan
+Disallow: /sumber-dana
+Disallow: /kir
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+Sitemap: https://sarpras.heinrichraxwell.my.id/sitemap.xml

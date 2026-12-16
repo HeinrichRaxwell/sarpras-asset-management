@@ -19,6 +19,7 @@ interface PenghapusanRow {
   disetujui_oleh: number | null;
 }
 const EMPTY = { aset_kode: '', metode: 'Musnah' as Metode, tanggal: '', nilai_buku: '', nilai_lelang: '', alasan: '' };
+const today = () => new Date().toISOString().slice(0, 10);
 
 export default function Penghapusan() {
   const { toast } = useToast();
@@ -32,7 +33,15 @@ export default function Penghapusan() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [ketentuan, setKetentuan] = useState('');
+  const [asetList, setAsetList] = useState<{ kode: string; nama: string }[]>([]);
   const canApprove = can('approve');
+
+  useEffect(() => {
+    if (!modal) return;
+    api.get<{ kode: string; nama: string }[]>('/aset?limit=500')
+      .then((res) => setAsetList(res.data ?? []))
+      .catch(() => {});
+  }, [modal]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,8 +62,9 @@ export default function Penghapusan() {
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (!form.aset_kode.trim()) e.aset_kode = 'Kode aset wajib diisi';
+    if (!form.aset_kode.trim()) e.aset_kode = 'Pilih aset yang akan dihapus';
     if (!form.metode) e.metode = 'Pilih metode penghapusan';
+    if (!form.tanggal) e.tanggal = 'Tanggal wajib diisi';
     if (form.metode === 'Lelang' && form.nilai_lelang && isNaN(Number(form.nilai_lelang))) e.nilai_lelang = 'Nilai lelang harus angka';
     if (form.nilai_buku && isNaN(Number(form.nilai_buku))) e.nilai_buku = 'Nilai buku harus angka';
     setErrors(e);
@@ -109,7 +119,7 @@ export default function Penghapusan() {
         title="Penghapusan & Lelang"
         subtitle="Usulkan dan setujui penghapusan aset (Musnah / Lelang / Hibah)."
         action={(
-          <Button icon={<Plus className="h-4 w-4" />} onClick={() => { setForm(EMPTY); setErrors({}); setModal(true); }}>
+          <Button icon={<Plus className="h-4 w-4" />} onClick={() => { setForm({ ...EMPTY, tanggal: today() }); setErrors({}); setModal(true); }}>
             Usulkan Penghapusan
           </Button>
         )}
@@ -205,7 +215,12 @@ export default function Penghapusan() {
       )}>
         <form onSubmit={submit} className="space-y-4" noValidate>
           <Field label="Kode Aset" required error={errors.aset_kode}>
-            <Input value={form.aset_kode} onChange={(e) => setForm({ ...form, aset_kode: e.target.value })} placeholder="AM-2026-0001" className="font-mono" />
+            <Select value={form.aset_kode} onChange={(e) => setForm({ ...form, aset_kode: e.target.value })} className="font-mono">
+              <option value="">Pilih aset…</option>
+              {asetList.map((a) => (
+                <option key={a.kode} value={a.kode}>{a.kode} — {a.nama}</option>
+              ))}
+            </Select>
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Metode Penghapusan" required error={errors.metode}>
@@ -215,8 +230,8 @@ export default function Penghapusan() {
                 <option value="Hibah">Hibah</option>
               </Select>
             </Field>
-            <Field label="Tanggal">
-              <Input type="date" value={form.tanggal} onChange={(e) => setForm({ ...form, tanggal: e.target.value })} />
+            <Field label="Tanggal" required error={errors.tanggal}>
+              <Input type="date" required value={form.tanggal} onChange={(e) => setForm({ ...form, tanggal: e.target.value })} />
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">

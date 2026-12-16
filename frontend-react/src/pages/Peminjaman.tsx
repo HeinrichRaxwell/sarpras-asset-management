@@ -29,7 +29,7 @@ export default function Peminjaman() {
   const [status, setStatus] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [returnRow, setReturnRow] = useState<Peminjaman | null>(null);
-  const canWrite = can('read');
+  const canWrite = can('write');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -265,7 +265,7 @@ function CreateModal({ open, onClose, onDone }: { open: boolean; onClose: () => 
           <Input value={form.peminjam} onChange={(e) => set('peminjam', e.target.value)} placeholder="Nama lengkap" />
         </Field>
         <Field label="Unit / Bagian">
-          <Input value={form.unit} onChange={(e) => set('unit', e.target.value)} placeholder="Mis. Teknik Informatika" />
+          <Input value={form.unit} onChange={(e) => set('unit', e.target.value)} placeholder="Mis. Seksi Jalan Rel" />
         </Field>
         <Field label="Keperluan">
           <Textarea value={form.keperluan} onChange={(e) => set('keperluan', e.target.value)} placeholder="Tujuan peminjaman" />

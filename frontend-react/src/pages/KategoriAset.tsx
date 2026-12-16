@@ -85,7 +85,7 @@ export default function KategoriAset() {
     }
   };
 
-  const canWrite = can('read');
+  const canWrite = can('write');
 
   return (
     <>
@@ -117,12 +117,16 @@ export default function KategoriAset() {
                     {k.deskripsi && <p className="mt-1 line-clamp-2 text-[12px] text-muted">{k.deskripsi}</p>}
                   </div>
                   <div className="flex shrink-0 gap-1 opacity-0 transition group-hover:opacity-100">
-                    <button onClick={() => { setForm({ ...k }); setEditingId(k.id); setErrors({}); }} className="icon-btn h-7 w-7" aria-label="Edit" title="Edit">
-                      <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    </button>
-                    <button onClick={() => setConfirmDel(k)} className="icon-btn h-7 w-7 text-danger hover:bg-danger/10" aria-label="Hapus" title="Hapus" disabled={!can('delete_master')}>
-                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    </button>
+                    {canWrite && (
+                      <button onClick={() => { setForm({ ...k }); setEditingId(k.id); setErrors({}); }} className="icon-btn h-7 w-7" aria-label="Edit" title="Edit">
+                        <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      </button>
+                    )}
+                    {can('delete_master') && (
+                      <button onClick={() => setConfirmDel(k)} className="icon-btn h-7 w-7 text-danger hover:bg-danger/10" aria-label="Hapus" title="Hapus">
+                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      </button>
+                    )}
                   </div>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3 text-[11.5px]">
@@ -158,7 +162,7 @@ export default function KategoriAset() {
       >
         <div className="space-y-4">
           <Field label="Nama Kategori" required error={errors.nama}>
-            <Input value={form?.nama ?? ''} onChange={(e) => setForm((f) => ({ ...f, nama: e.target.value }))} placeholder="Contoh: Peralatan Komputer" />
+            <Input value={form?.nama ?? ''} onChange={(e) => setForm((f) => ({ ...f, nama: e.target.value }))} placeholder="Contoh: Sarana Perawatan" />
           </Field>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field label="Umur Ekonomis (tahun)" error={errors.umur_ekonomis_tahun}>
@@ -169,7 +173,7 @@ export default function KategoriAset() {
             </Field>
           </div>
           <Field label="Akun Penyusutan">
-            <Input value={form?.akun_penyusutan ?? ''} onChange={(e) => setForm((f) => ({ ...f, akun_penyusutan: e.target.value }))} placeholder="Contoh: 1.2.3.05.00 - Beban Penyusutan Peralatan" />
+            <Input value={form?.akun_penyusutan ?? ''} onChange={(e) => setForm((f) => ({ ...f, akun_penyusutan: e.target.value }))} placeholder="Contoh: 1.2.3.05.00 - Beban Penyusutan Lokomotif" />
           </Field>
           <Field label="Deskripsi">
             <Textarea value={form?.deskripsi ?? ''} onChange={(e) => setForm((f) => ({ ...f, deskripsi: e.target.value }))} placeholder="Penjelasan singkat kategori..." />

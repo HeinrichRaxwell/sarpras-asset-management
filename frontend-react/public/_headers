@@ -1,0 +1,33 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=(), camera=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# Aset ber-hash Vite: aman di-cache selamanya
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Data prasarana: berubah hanya saat deploy, cukup revalidasi ringan
+/rail-data.json
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/rail-lintas.json
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/rail-routes.json
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/robots.txt
+  Cache-Control: public, max-age=3600
+
+/sitemap.xml
+  Cache-Control: public, max-age=3600
+
+# Dokumen HTML: selalu revalidasi agar bundle baru cepat terpakai
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate

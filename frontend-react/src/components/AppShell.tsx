@@ -1,9 +1,9 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard, Package, Warehouse, Tags, MapPin, TrendingDown, Wallet,
   ArrowLeftRight, Repeat, Wrench, ShieldCheck, ClipboardCheck, History,
-  Trash2, FileText, Users, Settings, LogOut, Moon, Sun, X, PanelLeft,
+  Trash2, FileText, Users, Settings, LogOut, Moon, Sun, X, PanelLeft, Eye, TrainFront, Menu,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getUser, clearAuth } from '@/lib/api';
@@ -40,6 +40,12 @@ const NAV: NavGroup[] = [
     ],
   },
   {
+    label: 'Peta Perkeretaapian',
+    items: [
+      { to: '/peta-prasarana', label: 'Peta Prasarana', icon: TrainFront },
+    ],
+  },
+  {
     label: 'Verifikasi & Audit',
     items: [
       { to: '/verifikasi', label: 'Inventarisasi Fisik', icon: ClipboardCheck },
@@ -67,6 +73,7 @@ export function AppShell({ title }: { title: string }) {
   const [collapsed, setCollapsed] = useState(false);
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const user = getUser();
   const navScrollRef = useRef<HTMLDivElement>(null);
 
@@ -86,6 +93,22 @@ export function AppShell({ title }: { title: string }) {
       sessionStorage.setItem('sarpras_nav_scroll', String(navScrollRef.current.scrollTop));
     }
   };
+
+  // Drawer mobile: tutup dengan Escape, dan kunci scroll body selama terbuka
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
+  // Tutup drawer tiap pindah halaman
+  useEffect(() => { setOpen(false); }, [pathname]);
 
   const nav = (
     <div ref={navScrollRef} onScroll={handleNavScroll} className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-4">
@@ -108,7 +131,7 @@ export function AppShell({ title }: { title: string }) {
                   cn(
                     'group relative flex items-center gap-2.5 rounded-[10px] font-medium transition-colors',
                     collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2 text-[13.5px]',
-                    isActive
+                    isActive || (it.to === '/peta-prasarana' && pathname.startsWith('/peta-'))
                       ? 'bg-brand text-white shadow-sm'
                       : 'text-ink hover:bg-brand-soft'
                   )
@@ -133,7 +156,7 @@ export function AppShell({ title }: { title: string }) {
       {/* Mobile overlay */}
       {open && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-[1090] bg-[#050B14]/65 backdrop-blur-[2px] lg:hidden"
           onClick={() => setOpen(false)}
         />
       )}
@@ -141,31 +164,33 @@ export function AppShell({ title }: { title: string }) {
       {/* Sidebar */}
       <aside
         className={cn(
-          'glass fixed inset-y-0 left-0 z-50 flex flex-col rounded-r-[1.25rem] transition-[transform,width] duration-300 lg:translate-x-0',
-          collapsed ? 'w-[76px]' : 'w-[264px]',
+          'glass fixed inset-y-0 left-0 z-[1100] flex flex-col rounded-r-[1.25rem] transition-[transform,width] duration-300 lg:translate-x-0 lg:z-50',
+          // Drawer mobile harus opak: `glass` tembus pandang dan membuat label menu
+          // bertabrakan dengan teks halaman di belakangnya.
+          'max-lg:!bg-white max-lg:!backdrop-blur-none dark:max-lg:!bg-[#0B1524]',
+          collapsed ? 'w-[76px]' : 'w-[86vw] max-w-[300px] lg:w-[264px]',
           open ? 'translate-x-0' : '-translate-x-full'
         )}
       >
         <div className={cn('relative flex items-center gap-2.5 px-3 py-5', collapsed && 'justify-center px-2')}>
           {!collapsed && (
             <>
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-brand to-violet-500 text-[13px] font-extrabold text-white">
-                SA
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#0A1B2E] to-[#F5B301] text-[13px] font-extrabold text-white">
+                RP
               </div>
               <div className="leading-tight">
-                <div className="text-[14px] font-bold tracking-tight">SARPRAS AM</div>
+                <div className="text-[14px] font-bold tracking-tight">RAILPRAS</div>
                 <div className="text-[10px] text-muted">Asset Management</div>
               </div>
             </>
           )}
-          {/* Tombol minimize — di dalam sidebar; saat collapse jadi satu-satunya di area logo */}
           <button
             onClick={() => setCollapsed((s) => !s)}
             title={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
             aria-label={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
             className={cn(
               'icon-btn shrink-0',
-              collapsed ? 'lg:grid' : 'ml-auto hidden lg:grid'
+              collapsed ? 'lg:!grid max-lg:!hidden' : 'ml-auto hidden lg:!grid max-lg:!hidden'
             )}
           >
             <PanelLeft className="h-5 w-5" strokeWidth={1.8} />
@@ -175,7 +200,7 @@ export function AppShell({ title }: { title: string }) {
           </button>
         </div>
         {nav}
-        <div className="px-2 pb-4">
+        <div className="px-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button
             onClick={logout}
             title={collapsed ? 'Keluar' : undefined}
@@ -192,26 +217,43 @@ export function AppShell({ title }: { title: string }) {
 
       {/* Main */}
       <div className={cn('flex min-w-0 flex-1 flex-col transition-[margin] duration-300', collapsed ? 'lg:ml-[76px]' : 'lg:ml-[264px]')}>
-        <header className="glass sticky top-0 z-30 flex h-16 items-center gap-3 rounded-none border-x-0 border-t-0 px-5">
-          <h1 className="truncate text-lg font-bold tracking-tight">{title}</h1>
-          <div className="ml-auto flex items-center gap-3">
+        <header className="glass sticky top-0 z-30 flex h-16 items-center gap-2 rounded-none border-x-0 border-t-0 px-3 sm:px-5">
+          <button
+            onClick={() => setOpen(true)}
+            className="icon-btn lg:!hidden"
+            aria-label="Buka menu"
+            aria-expanded={open}
+          >
+            <Menu className="h-[18px] w-[18px]" strokeWidth={1.8} />
+          </button>
+          <h1 className="truncate text-base font-bold tracking-tight sm:text-lg">{title}</h1>
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <button onClick={toggle} className="icon-btn" aria-label="Ganti tema">
               {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
             </button>
             <div className="avatar">{(user?.nama || 'A').charAt(0).toUpperCase()}</div>
             <div className="hidden sm:block leading-tight">
               <div className="text-[13px] font-semibold">{user?.nama}</div>
-              <div className="text-[10.5px] text-muted uppercase">{user?.role}</div>
+              <div className="text-[10.5px] text-muted uppercase">{user?.role}{user?.read_only ? ' · pratinjau' : ''}</div>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 p-6">
+        <main className="flex-1 p-3.5 sm:p-6">
+          {user?.read_only && (
+            <div className="mb-5 flex items-start gap-3 rounded-[12px] border border-amber-400/40 bg-amber-400/10 px-4 py-3">
+              <Eye className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+              <div className="text-[12.5px] leading-relaxed">
+                <span className="font-semibold">Mode Pratinjau</span> — akun ini hanya dapat melihat data.
+                Semua aksi tambah, ubah, dan hapus dinonaktifkan agar data tetap utuh.
+              </div>
+            </div>
+          )}
           <Outlet />
         </main>
 
         <footer className="px-6 pb-5 text-center text-[11.5px] text-muted">
-          SARPRAS AM — Sistem Manajemen Sarana &amp; Prasarana &copy; {new Date().getFullYear()}
+          RAILPRAS — Sistem Manajemen Sarana &amp; Prasarana &copy; {new Date().getFullYear()}
         </footer>
       </div>
     </div>

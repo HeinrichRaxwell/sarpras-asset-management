@@ -3,13 +3,14 @@
 @theme {
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
-  --color-brand: oklch(0.55 0.18 262);
-  --color-brand-soft: oklch(0.55 0.18 262 / 0.14);
-  --color-surface: oklch(0.98 0.004 250);
-  --color-surface-2: oklch(0.96 0.005 250);
-  --color-ink: oklch(0.21 0.03 260);
-  --color-muted: oklch(0.55 0.015 260);
-  --color-line: oklch(0.21 0.02 260 / 0.1);
+  --color-brand: oklch(0.28 0.06 245);
+  --color-brand-soft: oklch(0.28 0.06 245 / 0.14);
+  --color-signal: #F5B301;
+  --color-surface: oklch(0.982 0.003 240);
+  --color-surface-2: oklch(0.96 0.005 240);
+  --color-ink: oklch(0.2 0.03 245);
+  --color-muted: oklch(0.53 0.02 245);
+  --color-line: oklch(0.2 0.03 245 / 0.12);
   --color-danger: oklch(0.58 0.2 25);
   --color-success: oklch(0.6 0.15 150);
   --color-warning: oklch(0.7 0.15 75);
@@ -30,16 +31,51 @@ h1, h2, h3, h4 {
   --glass-tint: 255 255 255;
   --radius-panel: 1.25rem;
   --radius-control: 0.625rem;
+  /* Alias semantik: dipakai komponen yang tidak memakai kelas tema Tailwind.
+     Tanpa ini `background: var(--card)` invalid dan panel jadi transparan. */
+  --card: oklch(0.982 0.003 240);
+  --border: oklch(0.2 0.03 245 / 0.14);
+  --foreground: oklch(0.2 0.03 245);
+  --muted-foreground: oklch(0.53 0.02 245);
+  --accent: oklch(0.96 0.005 240);
+  --ui-scale: 1;
+}
+
+/* ---------------------------------------------------------------------------
+   Leaflet: pane internalnya memakai z-index 400–1000 sehingga bisa menembus
+   drawer/modal aplikasi. `isolation` mengurungnya dalam stacking context sendiri.
+--------------------------------------------------------------------------- */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+  font: inherit;
+  background: #E8EDF2;
+}
+
+/* Skala tampilan: 100% terasa terlalu dekat di layar desktop, jadi default
+   dirender 70%. Mobile tetap 1 karena di sana ruangnya sudah sempit.
+   `zoom` (bukan transform) agar layout & scroll ikut menyesuaikan. */
+@media (min-width: 1024px) {
+  html { zoom: var(--ui-scale); }
+  :root { --ui-scale: 0.7; }
+}
+@media (min-width: 1024px) and (min-height: 1100px) {
+  :root { --ui-scale: 0.75; }
 }
 
 .dark {
   --glass-opacity: 0.08;
-  --glass-tint: 15 23 42;
-  --color-surface: oklch(0.16 0.02 260);
-  --color-surface-2: oklch(0.13 0.02 260);
-  --color-ink: oklch(0.93 0.01 260);
-  --color-muted: oklch(0.7 0.015 260);
+  --glass-tint: 10 27 46;
+  --color-surface: oklch(0.17 0.03 245);
+  --color-surface-2: oklch(0.14 0.03 245);
+  --color-ink: oklch(0.93 0.01 245);
+  --color-muted: oklch(0.7 0.015 245);
   --color-line: oklch(1 0 0 / 0.1);
+  --card: oklch(0.19 0.03 245);
+  --border: oklch(1 0 0 / 0.12);
+  --foreground: oklch(0.93 0.01 245);
+  --muted-foreground: oklch(0.7 0.015 245);
+  --accent: oklch(0.24 0.03 245);
 }
 
 @layer base {
@@ -77,12 +113,25 @@ h1, h2, h3, h4 {
   body::before {
     width: 30rem; height: 30rem;
     top: -6rem; left: -6rem;
-    background: radial-gradient(circle, oklch(0.55 0.18 262 / 0.35), transparent 70%);
+    background: radial-gradient(circle, oklch(0.28 0.06 245 / 0.38), transparent 70%);
   }
   body::after {
     width: 34rem; height: 34rem;
     bottom: -10rem; right: -8rem;
-    background: radial-gradient(circle, oklch(0.6 0.16 300 / 0.28), transparent 70%);
+    background: radial-gradient(circle, rgba(245,179,1,0.16), transparent 70%);
+  }
+  /* Tekstur diagonal sangat halus — bukan garis vertikal kertas tulis */
+  body {
+    background-image:
+      linear-gradient(115deg, rgba(10,27,46,0.025) 0 1px, transparent 1px 28px),
+      radial-gradient(circle at 15% 20%, rgba(245,179,1,0.05), transparent 42%),
+      radial-gradient(circle at 85% 75%, rgba(10,27,46,0.05), transparent 45%);
+  }
+  .dark body {
+    background-image:
+      linear-gradient(115deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 28px),
+      radial-gradient(circle at 15% 20%, rgba(245,179,1,0.05), transparent 42%),
+      radial-gradient(circle at 85% 75%, rgba(255,255,255,0.03), transparent 45%);
   }
 }
 
@@ -93,7 +142,7 @@ h1, h2, h3, h4 {
   border: 1px solid oklch(1 0 0 / 0.45);
   box-shadow:
     inset 0 1px 0 oklch(1 0 0 / 0.55),
-    0 20px 50px -24px oklch(0.21 0.03 260 / 0.28);
+    0 20px 50px -24px oklch(0.2 0.03 245 / 0.28);
 }
 .dark .glass {
   background: rgb(var(--glass-tint) / var(--glass-opacity));
@@ -123,7 +172,7 @@ h1, h2, h3, h4 {
   border-radius: 9999px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, var(--color-brand), #7c3aed);
+  background: linear-gradient(135deg, #0A1B2E, #F5B301);
   color: #fff;
   font-weight: 700;
   font-size: 0.8rem;
@@ -133,7 +182,7 @@ h1, h2, h3, h4 {
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: oklch(0.21 0.02 260 / 0.18);
+  background: oklch(0.2 0.03 245 / 0.18);
   border-radius: 9999px;
   border: 3px solid transparent;
   background-clip: content-box;

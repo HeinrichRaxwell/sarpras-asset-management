@@ -13,10 +13,10 @@ import {
 type Metode = 'Garis Lurus' | 'Saldo Menurun';
 
 interface BarisPenyusutan {
-  kode: string;
-  nama: string;
-  nilai_perolehan: number;
-  persen_penyusutan: number;
+  aset_kode: string;
+  aset_nama: string | null;
+  kategori_nama: string | null;
+  nilai_awal: number;
   metode?: Metode | string;
   beban_tahunan: number;
   akumulasi: number;
@@ -47,12 +47,12 @@ export default function Penyusutan() {
     open: false, row: null, jadwal: [], loading: false,
   });
 
-  const canCompute = can('read');
+  const canCompute = can('write');
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.get<BarisPenyusutan[]>(`/penyusutan?tahun=${tahun}`);
+      const res = await api.get<BarisPenyusutan[]>(`/penyusutan?year=${tahun}`);
       setRows(res.data ?? []);
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -80,8 +80,8 @@ export default function Penyusutan() {
   const openDetail = async (row: BarisPenyusutan) => {
     setDetail({ open: true, row, jadwal: [], loading: true });
     try {
-      const res = await api.get<JadwalEntry[]>(`/penyusutan/${encodeURIComponent(row.kode)}`);
-      setDetail((d) => ({ ...d, jadwal: res.data ?? [], loading: false }));
+      const res = await api.get<{ jadwal: JadwalEntry[] }>(`/penyusutan/${encodeURIComponent(row.aset_kode)}`);
+      setDetail((d) => ({ ...d, jadwal: res.data?.jadwal ?? [], loading: false }));
     } catch (e) {
       toast((e as Error).message, 'error');
       setDetail({ open: false, row: null, jadwal: [], loading: false });
@@ -90,7 +90,7 @@ export default function Penyusutan() {
 
   const totals = rows.reduce(
     (a, r) => ({
-      nilai: a.nilai + Number(r.nilai_perolehan || 0),
+      nilai: a.nilai + Number(r.nilai_awal || 0),
       beban: a.beban + Number(r.beban_tahunan || 0),
       akumulasi: a.akumulasi + Number(r.akumulasi || 0),
       buku: a.buku + Number(r.nilai_buku || 0),
@@ -159,21 +159,21 @@ export default function Penyusutan() {
                 </thead>
                 <tbody>
                   {rows.map((r) => (
-                    <tr key={r.kode} className="border-b border-line/60 hover:bg-brand-soft/40">
+                    <tr key={r.aset_kode} className="border-b border-line/60 hover:bg-brand-soft/40">
                       <td className="py-2.5 pr-4">
                         <div className="flex flex-col">
-                          <span className="font-medium">{r.nama}</span>
-                          <code className="text-[11px] text-muted">{r.kode}</code>
+                          <span className="font-medium">{r.aset_nama ?? '-'}</span>
+                          <code className="text-[11px] text-muted">{r.aset_kode}</code>
                         </div>
                       </td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">{formatRupiah(r.nilai_perolehan)}</td>
+                      <td className="py-2.5 pr-4 text-right tabular-nums">{formatRupiah(r.nilai_awal)}</td>
                       <td className="py-2.5 pr-4 text-right tabular-nums text-warning">{formatRupiah(r.beban_tahunan)}</td>
                       <td className="py-2.5 pr-4 text-right tabular-nums text-muted">{formatRupiah(r.akumulasi)}</td>
                       <td className="py-2.5 pr-4 text-right tabular-nums font-semibold">{formatRupiah(r.nilai_buku)}</td>
                       <td className="py-2.5 pr-4 text-right">
                         <button
                           className="icon-btn"
-                          aria-label={`Lihat jadwal ${r.nama}`}
+                          aria-label={`Lihat jadwal ${r.aset_nama ?? r.aset_kode}`}
                           onClick={() => openDetail(r)}
                         >
                           <FileSpreadsheet className="h-4 w-4 text-brand" strokeWidth={1.8} />
@@ -212,9 +212,9 @@ export default function Penyusutan() {
         {detail.row && (
           <>
             <div className="mb-4 flex flex-wrap items-center gap-3">
-              <div className="text-[15px] font-bold">{detail.row.nama}</div>
-              <code className="rounded bg-line px-1.5 py-0.5 text-[12px]">{detail.row.kode}</code>
-              <Badge text={`${detail.row.persen_penyusutan}% / tahun`} type="info" />
+              <div className="text-[15px] font-bold">{detail.row.aset_nama ?? '-'}</div>
+              <code className="rounded bg-line px-1.5 py-0.5 text-[12px]">{detail.row.aset_kode}</code>
+              {detail.row.kategori_nama && <Badge text={detail.row.kategori_nama} type="info" />}
               {detail.row.metode && <Badge text={String(detail.row.metode)} type="muted" />}
             </div>
             {detail.loading ? (

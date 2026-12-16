@@ -1,0 +1,13 @@
+{
+  "name": "RAILPRAS — Manajemen Aset Sarana & Prasarana",
+  "short_name": "RAILPRAS",
+  "description": "Sistem manajemen aset sarana dan prasarana perkeretaapian.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0A1B2E",
+  "theme_color": "#0A1B2E",
+  "icons": [
+    { "src": "/favicon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/favicon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
