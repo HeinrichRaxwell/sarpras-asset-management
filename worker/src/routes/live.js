@@ -24,10 +24,6 @@ const UA_HEADERS = {
 const SCHEDULE_TTL_MS = 10 * 60_000;
 const GPS_TTL_MS = 4_000;
 
-let schedCache = { at: 0, body: null };
-let krlCache = { at: 0, list: null };
-let tjCache = { at: 0, list: null };
-
 function wibDayMs() {
   const wib = new Date(Date.now() + 7 * 3600_000);
   return wib.getUTCHours() * 3600_000 + wib.getUTCMinutes() * 60_000 + wib.getUTCSeconds() * 1000;
@@ -79,17 +75,45 @@ async function fetchJson(url) {
   return res.json();
 }
 
-async function getSchedule() {
-  const now = Date.now();
-  if (schedCache.body && now - schedCache.at < SCHEDULE_TTL_MS) return schedCache.body;
-  try {
-    const body = await fetchJson(SRC_CACHE);
-    schedCache = { at: now, body };
-    return body;
-  } catch (err) {
-    if (schedCache.body) return schedCache.body;
-    throw err;
+// Cache lewat Cache API edge supaya terbagi antar isolate, bukan per memori isolate.
+// Pola stale-while-revalidate: data lama langsung dikirim, refresh jalan di belakang.
+const EDGE_PREFIX = 'https://sarpras.internal/upstream/';
+const pendingRefresh = new Map();
+
+async function edgeCached(key, ttlMs, load) {
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const req = new Request(EDGE_PREFIX + key);
+  const hit = cache ? await cache.match(req) : null;
+  const age = hit ? Date.now() - Number(hit.headers.get('x-cached-at') || 0) : Infinity;
+
+  if (hit && age < ttlMs) return { body: await hit.json(), stale: false };
+
+  let refresh = pendingRefresh.get(key);
+  if (!refresh) {
+    refresh = load()
+      .then(async (body) => {
+        if (cache) {
+          const res = new Response(JSON.stringify(body), {
+            headers: { 'content-type': 'application/json', 'x-cached-at': String(Date.now()) },
+          });
+          await cache.put(req, res);
+        }
+        return body;
+      })
+      .finally(() => pendingRefresh.delete(key));
+    pendingRefresh.set(key, refresh);
   }
+
+  if (hit) {
+    refresh.catch(() => {});
+    return { body: await hit.json(), stale: true };
+  }
+  return { body: await refresh, stale: false };
+}
+
+async function getSchedule() {
+  const { body } = await edgeCached('schedule', SCHEDULE_TTL_MS, () => fetchJson(SRC_CACHE));
+  return body;
 }
 
 // Snapshot GPS: array posisi, field dipetakan lewat kunci `f`
@@ -107,26 +131,14 @@ function decodeSnapshot(list, fields, keys) {
 }
 
 async function getGps(kind) {
-  const now = Date.now();
-  const cache = kind === 'krl' ? krlCache : tjCache;
-  if (cache.list && now - cache.at < GPS_TTL_MS) return { list: cache.list, at: cache.at, fresh: false };
-
   const url = kind === 'krl' ? SRC_KRL : SRC_TJ;
-  try {
-    const body = await fetchJson(url);
-    const fields = body.f ?? [];
-    const list =
-      kind === 'krl'
-        ? decodeSnapshot(body.trains, fields, ['train', 'lat', 'lon', 'at', 'next', 'route', 'state', 'prog', 'eta'])
-        : decodeSnapshot(body.vehicles, fields, ['id', 'lat', 'lon', 'route', 'trip', 'brg', 'spd', 'head']);
-    const next = { at: now, list, ts: body.ts, source: body.source };
-    if (kind === 'krl') krlCache = next;
-    else tjCache = next;
-    return { list, at: now, ts: body.ts, source: body.source, fresh: true };
-  } catch (err) {
-    if (cache.list) return { list: cache.list, at: cache.at, fresh: false };
-    throw err;
-  }
+  const { body, stale } = await edgeCached('gps-' + kind, GPS_TTL_MS, () => fetchJson(url));
+  const fields = body.f ?? [];
+  const list =
+    kind === 'krl'
+      ? decodeSnapshot(body.trains, fields, ['train', 'lat', 'lon', 'at', 'next', 'route', 'state', 'prog', 'eta'])
+      : decodeSnapshot(body.vehicles, fields, ['id', 'lat', 'lon', 'route', 'trip', 'brg', 'spd', 'head']);
+  return { list, at: Date.now(), ts: body.ts, source: body.source, fresh: !stale };
 }
 
 export function liveRoutes() {

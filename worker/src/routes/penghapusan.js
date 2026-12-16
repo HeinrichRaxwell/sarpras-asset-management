@@ -6,7 +6,7 @@ import { audit, assetLog } from '../auth.js';
 const createSchema = z.object({
   aset_kode: z.string().min(1, 'Kode aset wajib diisi'),
   metode: z.enum(['Musnah', 'Lelang', 'Hibah'], { message: 'Metode penghapusan tidak valid' }),
-  tanggal: z.string().optional(),
+  tanggal: z.string().min(1, 'Tanggal wajib diisi').regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal YYYY-MM-DD'),
   nilai_buku: z.coerce.number().min(0).optional(),
   nilai_lelang: z.coerce.number().min(0).optional().nullable(),
   alasan: z.string().optional().nullable(),

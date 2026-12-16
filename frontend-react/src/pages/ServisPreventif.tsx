@@ -8,7 +8,7 @@ import { cn, formatDate, formatRupiah } from '@/lib/utils';
 import { useTheme } from '@/context/ThemeContext';
 import {
   Button, Field, Input, Textarea, Modal, Badge, PageHeader,
-  EmptyState, Skeleton, statusType,
+  EmptyState, Skeleton, statusType, Select,
 } from '@/components/ui';
 import { useToast } from '@/context/ToastContext';
 
@@ -53,6 +53,7 @@ export default function ServisPreventif() {
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [asetList, setAsetList] = useState<{ kode: string; nama: string }[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -76,6 +77,13 @@ export default function ServisPreventif() {
   useEffect(() => {
     fetchList();
   }, [fetchList]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    api.get<{ kode: string; nama: string }[]>('/aset?limit=500')
+      .then((res) => setAsetList(res.data ?? []))
+      .catch(() => {});
+  }, [modalOpen]);
 
   const overdueCount = useMemo(() => rows.filter(isOverdue).length, [rows]);
   const doneCount = useMemo(() => rows.filter((r) => r.status === 'Selesai').length, [rows]);
@@ -325,11 +333,16 @@ export default function ServisPreventif() {
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Kode Aset" required>
-              <Input
+              <Select
                 value={form.aset_kode}
                 onChange={(e) => setForm({ ...form, aset_kode: e.target.value })}
-                placeholder="AM-2020-0003"
-              />
+                className="font-mono"
+              >
+                <option value="">Pilih aset…</option>
+                {asetList.map((a) => (
+                  <option key={a.kode} value={a.kode}>{a.kode} — {a.nama}</option>
+                ))}
+              </Select>
             </Field>
             <Field label="Tanggal Pelaksanaan">
               <Input

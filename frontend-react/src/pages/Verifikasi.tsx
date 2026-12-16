@@ -60,6 +60,7 @@ export default function Verifikasi() {
   const [form, setForm] = useState({ kode: '', nama: '', tanggal_mulai: new Date().toISOString().slice(0, 10) });
   const [itemForm, setItemForm] = useState(emptyItem);
   const [lokasi, setLokasi] = useState<Lokasi[]>([]);
+  const [asetList, setAsetList] = useState<{ kode: string; nama: string }[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -101,6 +102,12 @@ export default function Verifikasi() {
 
   useEffect(() => { fetchSesi(); }, [fetchSesi]);
   useEffect(() => { fetchLokasi(); }, [fetchLokasi]);
+  useEffect(() => {
+    if (!recordOpen) return;
+    api.get<{ kode: string; nama: string }[]>('/aset?limit=500')
+      .then((res) => setAsetList(res.data ?? []))
+      .catch(() => {});
+  }, [recordOpen]);
 
   const openDetail = (s: Sesi) => {
     setSelected(s);
@@ -438,7 +445,12 @@ export default function Verifikasi() {
         <form id="form-item" onSubmit={submitItem} className="space-y-4" noValidate>
           {error && <div className="rounded-[10px] bg-danger/12 px-3 py-2.5 text-[12.5px] font-medium text-danger">{error}</div>}
           <Field label="Kode Aset" required>
-            <Input value={itemForm.aset_kode} onChange={(e) => setItemForm({ ...itemForm, aset_kode: e.target.value })} placeholder="AM-2020-0003" />
+            <Select value={itemForm.aset_kode} onChange={(e) => setItemForm({ ...itemForm, aset_kode: e.target.value })} className="font-mono">
+              <option value="">Pilih aset…</option>
+              {asetList.map((a) => (
+                <option key={a.kode} value={a.kode}>{a.kode} — {a.nama}</option>
+              ))}
+            </Select>
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Ditemukan?" required>

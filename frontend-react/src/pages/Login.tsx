@@ -59,7 +59,7 @@ export default function Login() {
   };
 
   return (
-    <div className="relative grid min-h-screen place-items-center overflow-hidden p-5">
+    <div className="relative grid min-h-[calc(100vh/var(--ui-scale,1))] place-items-center overflow-hidden p-5">
       {/* Background foto perkeretaapian */}
       <div className="absolute inset-0 -z-20 bg-cover bg-center" style={{ backgroundImage: "url('/rail-bg.jpg')" }} />
       {/* Overlay navy untuk kontras teks & branding */}
@@ -70,7 +70,7 @@ export default function Login() {
         {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
       </button>
 
-      <div ref={cardRef} className="grid w-full max-w-[1000px] overflow-hidden rounded-[1.75rem] shadow-2xl ring-1 ring-white/20 backdrop-blur-xl md:grid-cols-2">
+      <div ref={cardRef} className="grid w-full max-w-[1180px] overflow-hidden rounded-[1.75rem] shadow-2xl ring-1 ring-white/20 backdrop-blur-xl md:grid-cols-2">
         {/* Sisi kiri: glass transparan, foto halaman tembus di belakang */}
         <div className="relative hidden min-h-[620px] flex-col justify-between overflow-hidden bg-slate-950/45 p-10 text-white md:flex">
 
@@ -124,12 +124,12 @@ export default function Login() {
           <form onSubmit={submit} className="space-y-4" noValidate data-reveal>
             <Field label="Nama Pengguna" required>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300" />
                 <Input
                   id="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="pl-9"
+                  className="h-11 rounded-xl border-white/20 bg-white/10 pl-9 text-[14px] text-white placeholder:text-slate-400 focus:border-[#F5B301] focus:ring-[#F5B301]/25"
                   placeholder="nama pengguna"
                   autoComplete="username"
                 />
@@ -137,37 +137,37 @@ export default function Login() {
             </Field>
             <Field label="Kata Sandi" required>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300" />
                 <Input
                   id="password"
                   type={showPw ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-9 pr-10"
+                  className="h-11 rounded-xl border-white/20 bg-white/10 pl-9 pr-10 text-[14px] text-white placeholder:text-slate-400 focus:border-[#F5B301] focus:ring-[#F5B301]/25"
                   placeholder="••••••••"
                   autoComplete="current-password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPw((s) => !s)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 px-1 text-slate-400"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 px-1 text-slate-300 hover:text-white"
                   aria-label={showPw ? 'Sembunyikan password' : 'Tampilkan password'}
                 >
                   {showPw ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
                 </button>
               </div>
             </Field>
-            <Button type="submit" size="lg" className="w-full" disabled={loading}>
+            <Button type="submit" size="lg" className="h-11 w-full bg-[#F5B301] text-[14px] text-slate-950 hover:brightness-105" disabled={loading}>
               {loading ? 'Memverifikasi…' : 'Masuk ke Sistem'}
             </Button>
           </form>
 
-          <div className="mt-6 border-t border-white/10 pt-4 text-[11.5px] leading-relaxed text-slate-400" data-reveal>
-            <strong className="text-slate-300">Akun pratinjau (hanya lihat data):</strong><br />
-            Admin <code>demo-admin / demo-admin123</code><br />
-            Petugas <code>demo-petugas / demo-petugas123</code><br />
-            Pimpinan <code>demo-pimpinan / demo-pimpinan123</code>
-            <p className="mt-2 text-[11px] text-slate-500">
+          <div className="mt-6 border-t border-white/10 pt-4 text-[12.5px] leading-relaxed text-slate-300" data-reveal>
+            <strong className="text-slate-200">Akun pratinjau (hanya lihat data):</strong><br />
+            Admin <code className="text-[12px] text-slate-200">demo-admin / demo-admin123</code><br />
+            Petugas <code className="text-[12px] text-slate-200">demo-petugas / demo-petugas123</code><br />
+            Pimpinan <code className="text-[12px] text-slate-200">demo-pimpinan / demo-pimpinan123</code>
+            <p className="mt-2 text-[11.5px] text-slate-400">
               Aksi tambah, ubah, dan hapus dinonaktifkan pada akun pratinjau agar data tetap utuh.
             </p>
           </div>
